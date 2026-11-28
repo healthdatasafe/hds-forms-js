@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.65.3] - 2026-11-28
+
+- An option marked `unspecified: true` (data-model 4.58.0) on a numeric select is hidden from entry: bleeding `0.5`
+  "Bleeding (amount not stated)" is written by importers only. It still shows, with its label, when it is the stored
+  value. On a string select it is offered: sexual activity `unspecified` "Intercourse, protection not stated" is a true
+  answer (plan 133 step 7).
+- The method notation picker reads a stored bleeding of unstated amount as no letter: Creighton's `M` was picked for
+  0.5 (its nearest band). The day opens as recorded ("Recorded as: Bleeding (amount not stated) 6C AD"), nothing
+  picked, as a record the picker does not offer. A value near 0.5 still reads as its nearest letter.
+
 ## [0.65.2] - 2026-11-28
 
 - `canonicalObservation` (so the method picker and `observationLabel`): a single-component observation stored as a
