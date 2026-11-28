@@ -298,7 +298,14 @@ function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disa
     case 'select':
     case 'multi-select': {
       const optionOverrides = labelOverridesForOptions?.options;
-      const options = (itemData as any).options.map((opt: any) => {
+      // An option marked `unspecified: true` on a numeric scale (data-model 4.58.0: bleeding 0.5 "amount not
+      // stated") is for importers: hidden from entry, unless it is the stored value. On a string select
+      // (sexual activity "protection not stated") it is a true answer and offered.
+      const stored = baseProps.value;
+      const isStored = (v: unknown) => Array.isArray(stored) ? stored.includes(v) : stored === v;
+      const offered = (itemData as any).options.filter((opt: any) =>
+        !(opt.unspecified === true && typeof opt.value === 'number' && !isStored(opt.value)));
+      const options = offered.map((opt: any) => {
         const override = optionOverrides?.[opt.value];
         return {
           value: opt.value,

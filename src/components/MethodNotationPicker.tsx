@@ -28,6 +28,14 @@ export interface MethodNotationPickerProps {
   disabled?: boolean;
 }
 
+/** The option of the item marked `unspecified: true` with this value (data-model 4.58.0: bleeding 0.5), if any. */
+function unspecifiedOptionOf (itemKey: string, value: number): any {
+  try {
+    const options = getHDSModel().itemsDefs?.forKey(itemKey, false)?.data?.options;
+    return Array.isArray(options) ? options.find((o: any) => o.unspecified === true && o.value === value) : undefined;
+  } catch { return undefined; }
+}
+
 /** The stored record in `values`: its mucus code in the method, its bleeding letter. */
 function storedRecord (model: NotationModel, methodDef: any, engine: any, values: Record<string, unknown>): { mucus?: string; bleeding?: string } {
   const out: { mucus?: string; bleeding?: string } = {};
@@ -41,7 +49,11 @@ function storedRecord (model: NotationModel, methodDef: any, engine: any, values
   for (const c of model.candidates) if (c.payload.bleeding && !entries.includes(c.payload.bleeding)) entries.push(c.payload.bleeding);
   for (const e of entries) {
     const v = values[e.itemKey];
-    if (e.value != null && typeof v === 'number' && v > 0 && bleedingBandOf(v) === e.band) { out.bleeding = e.code; break; }
+    if (e.value == null || typeof v !== 'number' || v <= 0) continue;
+    // Bleeding of unstated amount has no letter: shown as recorded by its label, nothing picked.
+    const unstated = unspecifiedOptionOf(e.itemKey, v);
+    if (unstated) { out.bleeding = localizeText(unstated.label) || String(v); break; }
+    if (bleedingBandOf(v) === e.band) { out.bleeding = e.code; break; }
   }
   if (!out.bleeding) out.bleeding = entries.find(e => e.value == null && values[e.itemKey] != null && values[e.itemKey] !== false)?.code;
   return out;

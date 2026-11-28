@@ -36,7 +36,11 @@ vi.mock('hds-lib', async (importOriginal) => {
     ...orig,
     localizeText: (t: any) => (typeof t === 'string' ? t : (t?.en ?? '')),
     HDSSettings: { isHooked: true, get: (k: string) => settings[k] },
-    getHDSModel: () => ({ converters: { ensureEngine: async () => engine, convertMethodToEvent } })
+    getHDSModel: () => ({
+      converters: { ensureEngine: async () => engine, convertMethodToEvent },
+      // data-model 4.58.0: bleeding 0.5 "amount not stated", marked unspecified
+      itemsDefs: { forKey: (k: string) => k === 'body-vulva-bleeding' ? { data: { options: [{ value: 0.55, label: { en: 'Moderate' } }, { value: 0.5, label: { en: 'Bleeding (amount not stated)' }, unspecified: true }] } } : null }
+    })
   };
 });
 
@@ -231,6 +235,21 @@ describe('MethodNotationPicker', () => {
     expect(calls).toEqual([]);
     await tap(el, 'bleeding', 'L');
     expect(el.querySelector('[data-hds-notation-recorded]')).toBeNull();
+  });
+
+  it('[MNP-UNSP] bleeding of unstated amount (0.5, marked unspecified) is no letter: shown as recorded by its label', async () => {
+    settings[CERVICAL_FLUID_METHOD_KEY] = 'creighton';
+    const values = { [MUCUS]: { vectors: {}, source: { key: 'creighton', sourceData: '6C', annotations: { frequency: 'AD' } } }, [BLEEDING]: 0.5 };
+    const calls: any[] = [];
+    const el = await mount(<Star itemKeys={[MUCUS, BLEEDING]} values={values} onChange={(p, s) => calls.push([p, s])} />);
+    expect(el.textContent).toContain('Recorded as: Bleeding (amount not stated) 6C AD');
+    for (const letter of ['H', 'M', 'L', 'VL']) expect(button(el, 'bleeding', letter).getAttribute('aria-pressed')).not.toBe('true');
+    expect(calls).toEqual([]);
+    // a value near 0.5 is a grade: M
+    act(() => root?.unmount());
+    container?.remove();
+    const near = await mount(<Star itemKeys={[MUCUS, BLEEDING]} values={{ [BLEEDING]: 0.52 }} onChange={() => {}} />);
+    expect(button(near, 'bleeding', 'M').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('a stored record that is offered shows no "recorded as" line', async () => {
