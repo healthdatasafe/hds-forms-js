@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-11-29
+
+### Added
+- **A managed session never confirms or corrects a value** (plan 128 PRO-CURATION decision 6, data-model 4.59.0): a
+  delegate acting for her account was stamped `confirmedBy: 'person'`. `useDocumentConversations` option `managed`:
+  the actions' `confirm` and `correct` write nothing and answer `{ ok: false, reason: 'managed-session' }`, with
+  `canConfirm: false`. `DocumentConversationCard`, `ConversationStepBubble` and `ChartReview` disable Confirm,
+  Correct, Add anyway and the batch confirms, and say why (`managedSession`, five languages); skipping and
+  "Already in my record" stay. `confirmsValues(actions)` exported. Test `[MGD1]`.
+
 ## [0.65.4] - 2026-11-29
 
 ### Fixed

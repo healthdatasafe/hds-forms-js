@@ -9,7 +9,7 @@ import { QuestionCard } from './QuestionCard';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { TaskStatusLine } from './ConversationBubbles';
 import { anchorOn, shownAtOf } from './rowBlock';
-import { blockText, useConversationRun, type ConversationActions, type StepFiling } from './conversationRun';
+import { blockText, confirmsValues, useConversationRun, type ConversationActions, type StepFiling } from './conversationRun';
 import { StepFilingChoice } from './StepFilingChoice';
 import { useStepFiling, type StepFilingTick } from './useStepFiling';
 import { progressText, toDateText, type ConversationProgress, type ConversationStep } from './nextStep';
@@ -101,6 +101,8 @@ export function ConversationStepBubble ({
   const [showDoc, setShowDoc] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null);
   const can = actions != null && busy == null;
+  // a managed session never confirms or corrects (`canConfirm: false`)
+  const writes = can && confirmsValues(actions);
   // a proposed document: what is applied is the proposal, else her answers to its questions (hds-lib `acceptProposedDocument`)
   const fields = step.kind === 'document' ? documentFields(step.proposed, conversation) : null;
   const kindToConfirm = step.kind === 'document' && step.pending.includes('kind') ? fields?.documentKind ?? null : null;
@@ -181,12 +183,15 @@ export function ConversationStepBubble ({
             />
             )
           : actions != null && (
-            <div className='flex flex-wrap gap-2'>
-              <button type='button' className={btn.primary} disabled={!can} onClick={() => run('c', () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('confirm')}</button>
-              <button type='button' className={btn.outline} disabled={!can || c.proposal == null} onClick={() => setCorrecting(step.key)}>{tx('correct')}</button>
-              <button type='button' className={btn.ghost} disabled={!can} onClick={() => run('d', () => actions.dismiss([pv.candidateId], 'duplicate', shownAt, noteArg))}>{tx('duplicate')}</button>
-              <button type='button' className={btn.ghost} disabled={!can} onClick={() => { if (onLater != null) onLater(pv.candidateId); else run('s', () => actions.dismiss([pv.candidateId], 'skip', shownAt, noteArg)); }}>{tx('step.later')}</button>
-            </div>
+            <>
+              {!confirmsValues(actions) && <p className={small} data-managed-session=''>{tx('managedSession')}</p>}
+              <div className='flex flex-wrap gap-2'>
+                <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('c', () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('confirm')}</button>
+                <button type='button' className={btn.outline} disabled={!writes || c.proposal == null} onClick={() => setCorrecting(step.key)}>{tx('correct')}</button>
+                <button type='button' className={btn.ghost} disabled={!can} onClick={() => run('d', () => actions.dismiss([pv.candidateId], 'duplicate', shownAt, noteArg))}>{tx('duplicate')}</button>
+                <button type='button' className={btn.ghost} disabled={!can} onClick={() => { if (onLater != null) onLater(pv.candidateId); else run('s', () => actions.dismiss([pv.candidateId], 'skip', shownAt, noteArg)); }}>{tx('step.later')}</button>
+              </div>
+            </>
           )}
         <button type='button' className={btn.link} aria-expanded={docOpen} onClick={() => setShowDoc(docOpen ? '' : step.key)}>
           {docOpen ? tx('hideDocument') : tx('seeOnDocument')}
@@ -281,7 +286,7 @@ export function ConversationStepBubble ({
         </details>
         {actions != null && (
           <div className='flex flex-wrap gap-2'>
-            <button type='button' className={btn.primary} disabled={!can} onClick={() => run('b', () => actions.confirm(step.values.map((pv) => pv.candidateId), shownAt, noteArg))}>{tx('step.batchConfirm', { n })}</button>
+            <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('b', () => actions.confirm(step.values.map((pv) => pv.candidateId), shownAt, noteArg))}>{tx('step.batchConfirm', { n })}</button>
             <button type='button' className={btn.outline} disabled={!can} onClick={() => onDeclineBatch?.()}>{tx('step.oneByOne')}</button>
           </div>
         )}
@@ -335,7 +340,7 @@ export function ConversationStepBubble ({
                     <span className='font-medium'>{lineText(c)}</span>
                     {item != null && value != null && <span className={cx(small, 'block')}>{saveText(pv, item, value, 'wouldSave', 'wouldSaveOn')}</span>}
                     {actions != null && (
-                      <button type='button' className={btn.link} disabled={!can} onClick={() => run('a' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('addAnyway')}</button>
+                      <button type='button' className={btn.link} disabled={!writes} onClick={() => run('a' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('addAnyway')}</button>
                     )}
                   </li>
                 );

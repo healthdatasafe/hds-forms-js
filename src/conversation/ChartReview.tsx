@@ -5,7 +5,7 @@ import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartDayRef, type ChartDraftEvent, type ChartRowRef } from './chartDraft';
-import { blockText, type ConversationActions, type ConversationOutcome } from './conversationRun';
+import { blockText, confirmsValues, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
 import { dayText, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
@@ -64,6 +64,7 @@ function localToday (): string {
 /** Why a value was not saved, in words: changed meanwhile, the reasons the list shows, else that it failed */
 function refusalText (reason: string, contactName: string | undefined): string {
   if (MEANWHILE.has(reason)) return tx('updated');
+  if (reason === 'managed-session') return tx('managedSession');
   const block = reason === 'identity-not-confirmed' ? 'identity-open' : reason;
   const key = `block.${block}`;
   if (!Object.prototype.hasOwnProperty.call(CONVERSATION_TEXTS, key)) return tx('failed');
@@ -174,7 +175,8 @@ export function ChartReview ({
     });
     return Object.keys(failed).length === 0;
   };
-  const can = actions != null && !busy;
+  // a managed session never confirms or corrects (`canConfirm: false`): the day's answers are disabled, the notice says why
+  const can = actions != null && !busy && confirmsValues(actions);
 
   // the day shown
   const cycle = selected != null ? model.cycles.find((c) => c.id === selected.cycleId) ?? null : null;
@@ -280,6 +282,7 @@ export function ChartReview ({
 
   return (
     <div className={cx('space-y-4', className)} data-chart-review=''>
+      {actions != null && !confirmsValues(actions) && <p className={muted} data-managed-session=''>{tx('managedSession')}</p>}
       {refusedIds.length > 0 && (
         <p className='text-sm text-red-700 dark:text-red-400' role='status' data-chart-refused-count=''>
           {refusedIds.length === 1 ? tx('chart.refusedOne') : tx('chart.refused', { n: refusedIds.length })}

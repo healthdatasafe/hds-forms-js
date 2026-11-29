@@ -441,6 +441,19 @@ describe('[DOC] the document step and her note', () => {
     expect(container.textContent).toContain('This looks like a Laboratory report, and you do not know its date. Save that on the document?');
   });
 
+  it('[MGD1] a managed session (canConfirm false): Confirm and Correct disabled, the notice says why; skipping stays', async () => {
+    const c = of([pv('a')]);
+    const acts = { ...actions(), canConfirm: false };
+    await render(bubble(c, conv.nextStep(c, E, ready), acts, { onLater: vi.fn() }));
+    expect(container.querySelector('[data-managed-session]')?.textContent).toContain('Only the account holder confirms or corrects');
+    expect(button('Confirm')!.disabled).toBe(true);
+    expect(button('Correct')!.disabled).toBe(true);
+    expect(button('Already in my record')!.disabled).toBe(false);
+    expect(conv.confirmsValues(acts)).toBe(false);
+    expect(conv.confirmsValues(actions())).toBe(true);
+    expect(conv.confirmsValues(null)).toBe(false);
+  });
+
   it('her note shows on the step, goes with the answer she taps, ✕ removes it', async () => {
     const c = of([pv('a')]);
     const acts = actions();
