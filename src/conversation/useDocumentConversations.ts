@@ -71,6 +71,12 @@ export interface DocumentConversationsOptions {
   otherNames?: readonly OtherName[] | null;
   /** Mark the proposed values her record already holds (R3, `basis: existing-value`); default true */
   autoMarkDuplicates?: boolean;
+  /**
+   * A managed session: a delegate acts for her account. Values are never confirmed or corrected here (hds-lib stamps a
+   * written value `confirmedBy: 'person'`, which only she is): the actions refuse with `managed-session` and carry
+   * `canConfirm: false` (PRO-CURATION decision 6, data-model 4.59.0). A delegate corrects a written value by curation.
+   */
+  managed?: boolean;
 }
 
 const SETTLED = new Set(['awaiting-answers', 'done']);
@@ -233,6 +239,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   }, [connection, relKey, sharedKey, opts.alertEventsKey, version, reload]);
 
   const autoDuplicates = opts.autoMarkDuplicates !== false;
+  const managed = opts.managed === true;
   const dupTried = useRef(new Set<string>());
   const dupDone = useRef(new Set<string>());
   const [checked, setChecked] = useState(0);
@@ -266,7 +273,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
           time: times.length > 0 ? Math.min(...times) : 0,
           checking: dupKeys.some(({ k }) => !dupDone.current.has(k)),
           document: docEvents[about] ?? null,
-          actions: actionsFor(connection, rel, about, engines, reload, conversation, (ids) => provisionRef.current?.(ids) ?? Promise.resolve(), answering)
+          actions: actionsFor(connection, rel, about, engines, reload, conversation, (ids) => provisionRef.current?.(ids) ?? Promise.resolve(), answering, managed)
         };
         documents.push(doc);
         for (const item of conversation.answers) answers.push({ item, document: doc });
@@ -274,7 +281,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     }
     return { documents, answers, looseNotices };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `checked` re-reads dupDone (a ref) after a check
-  }, [connection, reads, relKey, sharedIn, reload, autoDuplicates, checked]);
+  }, [connection, reads, relKey, sharedIn, reload, autoDuplicates, managed, checked]);
 
   useEffect(() => {
     if (!autoDuplicates || connection == null) return;
@@ -403,7 +410,8 @@ function itemStreamOf (itemKey: unknown): string | null {
  */
 function actionsFor (
   connection: Pryv.Connection, rel: ConversationRel, about: string, engines: string[], reload: () => void,
-  conversation: DocumentConversation, provision: (streamIds: string[]) => Promise<void>, answering: { current: Promise<unknown> }
+  conversation: DocumentConversation, provision: (streamIds: string[]) => Promise<void>, answering: { current: Promise<unknown> },
+  managed = false
 ): ConversationActions {
   const provisionFor = async (itemKeys: unknown[]): Promise<void> => {
     const ids = [...new Set(itemKeys.map(itemStreamOf).filter((s): s is string => s != null))];
@@ -433,6 +441,15 @@ function actionsFor (
   };
   const r = rel as any;
   const noted = (note?: string): { note?: string } => (note != null && note !== '' ? { note } : {});
+  const refusedManaged = async (): Promise<ConversationOutcome> => ({ ok: false, reason: 'managed-session' });
+  if (managed) {
+    return {
+      ...actionsFor(connection, rel, about, engines, reload, conversation, provision, answering, false),
+      confirm: refusedManaged,
+      correct: refusedManaged,
+      canConfirm: false
+    };
+  }
   return {
     confirm: async (candidateIds, shownAt, note) => notAnswered(await call(async () => {
       await provisionFor(proposedKeys(candidateIds));

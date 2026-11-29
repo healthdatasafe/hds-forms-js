@@ -9,7 +9,7 @@ import type { ConversationViewer } from './answers';
 import { AnchoredDocumentView } from './AnchoredDocumentView';
 import { anchorOn, batchCandidates, isWritten, rowBlock, shownAtOf } from './rowBlock';
 import { ValueLine, ValueReview } from './ValueParts';
-import { useConversationRun, type ConversationActions } from './conversationRun';
+import { confirmsValues, useConversationRun, type ConversationActions } from './conversationRun';
 import type { RememberNameOptions } from './otherNames';
 import { btn, card, cx, muted, small } from './ui';
 
@@ -89,6 +89,8 @@ export function DocumentConversationCard ({
   }, [reviewing, reviewedKey, setMessage]);
 
   const can = actions != null && busy == null;
+  // a managed session never confirms or corrects (`canConfirm: false`)
+  const writes = can && confirmsValues(actions);
   const boxAnchor = (pv: ProposedValueView) => anchorOn(pv.item.content.anchor, pv.item.content.about);
   const workStatus = status?.hds?.status as string | undefined;
   const done = workStatus === 'done';
@@ -144,10 +146,11 @@ export function DocumentConversationCard ({
       {conv.identity !== 'not-mine' && shownValues.length > 0 && (
         <>
           <h4 className='mt-4 text-sm font-semibold'>{tx('proposedTitle')}</h4>
+          {actions != null && !confirmsValues(actions) && <p className={cx(small, 'mt-1')} data-managed-session=''>{tx('managedSession')}</p>}
           {viewer === 'person' && picture != null && <p className={cx(small, 'mt-1')} data-picture-count=''>{picture}</p>}
           {notReadBoxes != null && <p className={cx(small, 'mt-1')} data-not-read-count=''>{notReadBoxes}</p>}
           {batch.length > 1 && actions != null && (
-            <button type='button' className={cx(btn.primary, 'mt-2 w-full')} disabled={!can} onClick={() => run('batch', () => actions.confirm(batch.map((p) => p.candidateId), shownAt))}>
+            <button type='button' className={cx(btn.primary, 'mt-2 w-full')} disabled={!writes} onClick={() => run('batch', () => actions.confirm(batch.map((p) => p.candidateId), shownAt))}>
               {tx('confirmAll', { n: batch.length })}
             </button>
           )}
@@ -162,7 +165,7 @@ export function DocumentConversationCard ({
                   {!open && !written && (pv.state === 'open' || pv.state === 'skipped') && actions != null && (
                     <div className='mt-2 flex flex-wrap gap-2'>
                       {block == null && <button type='button' className={btn.outline} disabled={!can} onClick={() => { setReviewing(pv.candidateId); setCorrecting(false); setMessage(null); }}>{tx('review')}</button>}
-                      {block == null && pv.item.content.status === 'clear' && <button type='button' className={btn.primary} disabled={!can} onClick={() => run('c:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('confirm')}</button>}
+                      {block == null && pv.item.content.status === 'clear' && <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('c:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('confirm')}</button>}
                       {(pv.item.content.status === 'kept-aside' || pv.item.content.status === 'unmapped') && pv.item.content.requestKey != null && (
                         <button type='button' className={btn.outline} disabled={!can} onClick={() => run('r:' + pv.candidateId, () => actions.dismiss([pv.candidateId], 'request-item', shownAt))}>{tx('requestItem')}</button>
                       )}
@@ -184,7 +187,7 @@ export function DocumentConversationCard ({
                   )}
                   {!written && pv.state === 'duplicate' && block == null && actions != null && (
                     <div className='mt-2 flex flex-wrap gap-2'>
-                      <button type='button' className={btn.outline} disabled={!can} onClick={() => run('a:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('addAnyway')}</button>
+                      <button type='button' className={btn.outline} disabled={!writes} onClick={() => run('a:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('addAnyway')}</button>
                     </div>
                   )}
                   {open && (

@@ -34,7 +34,7 @@ export type { ConversationStep, StepOptions, ConversationProgress } from './next
 export { useStepChoices, STEP_CHOICES_KEY } from './useStepChoices';
 export type { StepChoices, StepChoicesStore, StepChoiceHandlers } from './useStepChoices';
 export { ValueLine, ValueReview } from './ValueParts';
-export { useConversationRun, blockText } from './conversationRun';
+export { useConversationRun, blockText, confirmsValues } from './conversationRun';
 export type { ValueReviewProps } from './ValueParts';
 export { useDocumentConversations } from './useDocumentConversations';
 export type { StepFiling } from './conversationRun';

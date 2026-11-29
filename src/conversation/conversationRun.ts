@@ -52,6 +52,16 @@ export interface ConversationActions {
   confirmDocument? (candidateId: string, correction: DocumentFields | undefined, shownAt: number, note?: string, filing?: StepFiling): Promise<ConversationOutcome>;
   /** A proposed document set aside (hds-lib `skipProposedDocument`): her note sent alone on it */
   skipDocument? (candidateId: string, shownAt: number, note?: string): Promise<ConversationOutcome>;
+  /**
+   * false in a managed session (a delegate acting for her account, data-model 4.59.0 D66): `confirm` and `correct` write
+   * nothing and answer `{ ok: false, reason: 'managed-session' }`, and the cards disable them. Absent: true.
+   */
+  canConfirm?: boolean;
+}
+
+/** Whether the host lets these actions confirm or correct values (not in a managed session) */
+export function confirmsValues (actions: ConversationActions | null | undefined): boolean {
+  return actions != null && actions.canConfirm !== false;
 }
 
 /** A refusal because of what happened since she saw it: changed by the contact, or already answered */
@@ -73,7 +83,7 @@ export function useConversationRun () {
     try {
       const out = await fn();
       const refused = 'refused' in out ? out.refused ?? [] : [];
-      if ('reason' in out) setMessage(out.reason === 'changed-since-shown' ? tx('updated') : tx('failed'));
+      if ('reason' in out) setMessage(out.reason === 'changed-since-shown' ? tx('updated') : out.reason === 'managed-session' ? tx('managedSession') : tx('failed'));
       else if (refused.length > 0) setMessage(refused.some((r) => MEANWHILE.has(r.reason)) ? tx('updated') : tx('failed'));
       else after?.();
     } catch {
