@@ -80,6 +80,26 @@ describe('same-day duplicates', () => {
     expect(sameDayEntries(bp, at(22, 9), { oncePerDay: false, value: { systolic: 121, diastolic: 80 } })).toHaveLength(0);
   });
 
+  it('a date-only entry is on its UTC date, even at UTC+14 (B-2026-11-28-14)', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Pacific/Kiritimati';
+    try {
+      const noon = Date.UTC(2025, 4, 22, 12) / 1000; // 02:00 on the 23rd in Kiritimati
+      expect(new Date(noon * 1000).getDate()).toBe(23);
+      const dayOnly = [{ id: 'p', time: noon, content: 1, clientData: { hdsTimePrecision: 'day' } }];
+      const local = (d: number, h: number) => new Date(2025, 4, d, h).getTime() / 1000;
+      // a new value at 20:00 local on the 22nd finds the day-only entry of the 22nd, not the 23rd
+      expect(sameDayEntries(dayOnly, local(22, 20), { oncePerDay: true }).map(e => e.id)).toEqual(['p']);
+      expect(sameDayEntries(dayOnly, local(23, 8), { oncePerDay: true })).toEqual([]);
+      // a new date-only value is on its UTC date too
+      expect(sameDayEntries(dayOnly, noon, { oncePerDay: true, timePrecision: 'day' }).map(e => e.id)).toEqual(['p']);
+      const timed = [{ id: 't', time: local(22, 9), content: 1 }];
+      expect(sameDayEntries(timed, noon, { oncePerDay: true, timePrecision: 'day' }).map(e => e.id)).toEqual(['t']);
+    } finally {
+      if (tz == null) delete process.env.TZ; else process.env.TZ = tz;
+    }
+  });
+
   it('reads once a day from the item', () => {
     expect(isOncePerDayItem({ repeatable: 'P1D' })).toBe(true);
     expect(isOncePerDayItem({ repeatable: 'unlimited', reminder: { cooldown: 'P1D' } })).toBe(true);
