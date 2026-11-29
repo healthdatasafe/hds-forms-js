@@ -123,10 +123,30 @@ export function isOncePerDayItem (itemData: { repeatable?: string; reminder?: { 
 }
 
 /** An entry, as much of it as the same-day check reads */
-export interface SameDayEntry { id?: string; time: number; type?: string; content?: unknown; trashed?: boolean }
+export interface SameDayEntry {
+  id?: string;
+  time: number;
+  type?: string;
+  content?: unknown;
+  trashed?: boolean;
+  clientData?: { hdsTimePrecision?: unknown } | null;
+}
 
-const localDay = (unix: number) => {
+/** The date-only precisions of data-model PARTIAL-DATES.md, as hds-lib `eventDayNumber` reads them */
+const DATE_ONLY_PRECISIONS = new Set(['day', 'month', 'year', 'approx']);
+
+/** Whether a precision (`clientData.hdsTimePrecision`) makes an entry a date with no time of day */
+export function isDateOnlyPrecision (precision: unknown): boolean {
+  return typeof precision === 'string' && DATE_ONLY_PRECISIONS.has(precision);
+}
+
+/**
+ * The day an entry is on: a date-only one by its UTC date (`time` is 12:00 UTC on it, PARTIAL-DATES.md), so a zone at
+ * UTC+12 or beyond does not move it to the next day (B-2026-11-28-14); any other by its local date.
+ */
+const dayOf = (unix: number, precision: unknown) => {
   const d = new Date(unix * 1000);
+  if (isDateOnlyPrecision(precision)) return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
@@ -145,14 +165,15 @@ function sameContent (a: unknown, b: unknown): boolean {
 /**
  * The entries of one item (`entries`, already filtered to that item) on the same local day as `time` that make a new
  * value a likely duplicate: any of them for an item entered once a day (`oncePerDay`), else those with the same value
- * in the same unit (a value saved twice). `excludeId` is the entry being rewritten.
+ * in the same unit (a value saved twice). `excludeId` is the entry being rewritten. `timePrecision` is the new value's
+ * (`hdsTimePrecision`): a date-only one is on its UTC date, as is each date-only entry.
  */
 export function sameDayEntries<E extends SameDayEntry> (
   entries: E[],
   time: number,
-  opts: { oncePerDay: boolean; value?: unknown; eventType?: string; excludeId?: string }
+  opts: { oncePerDay: boolean; value?: unknown; eventType?: string; excludeId?: string; timePrecision?: unknown }
 ): E[] {
-  const day = localDay(time);
-  return entries.filter(e => !e.trashed && e.id !== opts.excludeId && e.time != null && localDay(e.time) === day &&
+  const day = dayOf(time, opts.timePrecision);
+  return entries.filter(e => !e.trashed && e.id !== opts.excludeId && e.time != null && dayOf(e.time, e.clientData?.hdsTimePrecision) === day &&
     (opts.oncePerDay || ((opts.eventType == null || e.type === opts.eventType) && sameContent(e.content, opts.value))));
 }

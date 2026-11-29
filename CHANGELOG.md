@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.65.4] - 2026-11-29
+
+### Fixed
+- `sameDayEntries` reads a date-only entry (`clientData.hdsTimePrecision` `day`, `month`, `year` or `approx`, written at
+  12:00 UTC on its date) on its UTC date, as hds-lib `eventDayNumber` does (B-2026-11-28-14). It grouped every entry by
+  its local day, so from UTC+12 eastward a day-only entry fell on the next day and the duplicate warning compared the
+  wrong day. The new value's own precision is passed as `timePrecision`. `SameDayEntry` gains `clientData`;
+  `isDateOnlyPrecision` is exported.
+
 ## [0.65.3] - 2026-11-28
 
 - An option marked `unspecified: true` (data-model 4.58.0) on a numeric select is hidden from entry: bleeding `0.5`
