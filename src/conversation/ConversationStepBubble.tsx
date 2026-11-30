@@ -11,6 +11,7 @@ import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { TaskStatusLine } from './ConversationBubbles';
 import { anchorOn, shownAtOf } from './rowBlock';
 import { blockText, confirmsValues, useConversationRun, type ConversationActions, type StepFiling } from './conversationRun';
+import { ManagedLine } from './ManagedLine';
 import { StepFilingChoice } from './StepFilingChoice';
 import { useStepFiling, type StepFilingTick } from './useStepFiling';
 import { progressText, toDateText, type ConversationProgress, type ConversationStep } from './nextStep';
@@ -187,7 +188,7 @@ export function ConversationStepBubble ({
             )
           : actions != null && (
             <>
-              {!confirmsValues(actions) && <p className={small} data-managed-session=''>{tx('managedSession')}</p>}
+              <ManagedLine actions={actions} className={small} />
               <div className='flex flex-wrap gap-2'>
                 <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('c', () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('confirm')}</button>
                 <button type='button' className={btn.outline} disabled={!writes || c.proposal == null} onClick={() => setCorrecting(step.key)}>{tx('correct')}</button>

@@ -388,6 +388,17 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(detail()!.textContent).toContain('your own record was kept');
   });
 
+  it('[MGD-C1] a delegate (managed actions) is never offered Replace with the chart\'s, even with onReplace: Keep mine only', async () => {
+    const m = { ...actions(), managed: { role: 'other' } };
+    const onReplace = vi.fn(async () => true);
+    await render(review(m, { onReplace }));
+    await click(dayButton(0, 2));
+    expect(button('Replace with the chart’s')).toBeNull();
+    expect(button('Keep mine')).not.toBeNull();
+    expect(container.querySelector('[data-delegate-confirms]')?.textContent).toContain('confirmed by a delegate');
+    expect(onReplace).not.toHaveBeenCalled();
+  });
+
   it('a box not read: Enter it myself (the host\'s form) or Skip; part not read is said, and Confirm covers the part read', async () => {
     const a = actions();
     const onEnterDay = vi.fn();

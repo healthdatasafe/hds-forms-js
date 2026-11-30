@@ -13,6 +13,7 @@ const lib = vi.hoisted(() => ({
   items: [] as any[],
   removeNotes: vi.fn(async () => []),
   accept: vi.fn(),
+  answerQuestion: vi.fn(async () => ({ answerEventId: 'a', alertEventId: 'b', action: 'not-mine', written: [], deletedValueIds: [] })),
   acceptDocument: vi.fn(),
   profile: { isHooked: false, getAll: () => ({ name: 'Marie', surname: 'Dupont', dateOfBirth: '1985-03-14' }) },
   autoConfirm: vi.fn(async () => null)
@@ -30,6 +31,7 @@ vi.mock('hds-lib', async (importOriginal) => {
       listConversationItems: async () => lib.items,
       removeNotes: lib.removeNotes,
       acceptProposedValues: lib.accept,
+      answerQuestion: lib.answerQuestion,
       acceptProposedDocument: lib.acceptDocument
     }
   };
@@ -56,15 +58,15 @@ const connection = { api } as any;
 
 let root: Root | null = null;
 let state: DocumentConversationsState;
-function Host ({ rels, documentAlerts }: { rels: ConversationRel[]; documentAlerts: any[] }) {
-  state = useDocumentConversations(connection, rels, { alertEventsKey: '', documentAlerts });
+function Host ({ rels, documentAlerts, managed }: { rels: ConversationRel[]; documentAlerts: any[]; managed?: boolean | { role: string } }) {
+  state = useDocumentConversations(connection, rels, { alertEventsKey: '', documentAlerts, ...(managed != null ? { managed } : {}) });
   return null;
 }
 const NONE: any[] = [];
-async function read (perms: any[], documentAlerts: any[] = NONE): Promise<string[]> {
+async function read (perms: any[], documentAlerts: any[] = NONE, managed?: boolean | { role: string }): Promise<string[]> {
   root ??= createRoot(document.createElement('div'));
   const rels = [rel(perms)];
-  await act(async () => { root!.render(<Host rels={rels} documentAlerts={documentAlerts} />); });
+  await act(async () => { root!.render(<Host rels={rels} documentAlerts={documentAlerts} managed={managed} />); });
   return state.documents.map((d) => d.about);
 }
 
@@ -287,5 +289,55 @@ describe('useDocumentConversations: what an answer came to', () => {
     const a = await actions();
     lib.accept.mockRejectedValueOnce(Object.assign(new Error('w'), { innerObject: { reason: 'write-failed', refused: [ANSWERED] } }));
     expect(await run(() => a.confirm(['c1'], 1))).toEqual({ ok: false, reason: 'write-failed' });
+  });
+});
+
+describe('useDocumentConversations: a managed session (0.72.0, data-model 4.63.0)', () => {
+  const GRANT = [{ streamId: 'documents', level: 'read' }];
+  const writtenAnswer = { id: 'w1', streamId: 'conv-bbbbbbbbbbbb', direction: 'sent', kind: 'answer', about: DOC, time: 3, created: 3, modified: 3, content: { kind: 'answer', about: DOC, inReplyTo: 'q1', action: 'confirm', written: [{ candidateId: 'c1', eventId: 'ev1' }] } };
+  const run = async (fn: () => Promise<any>): Promise<any> => { let out: any; await act(async () => { out = await fn(); }); return out; };
+  beforeEach(() => { lib.accept.mockReset(); lib.answerQuestion.mockClear(); });
+
+  it('[MGD-H1] a delegate with a role: Confirm and Change pass actingAs, the actions say managed with the role', async () => {
+    await read(GRANT, NONE, { role: 'other' });
+    const a = state.documents[0].actions;
+    expect(a.managed).toEqual({ role: 'other' });
+    expect(a.canConfirm).toBeUndefined();
+    lib.accept.mockResolvedValue({ answers: [], refused: [] });
+    await run(() => a.confirm(['c1'], 1));
+    expect(lib.accept.mock.calls[0][2]).toMatchObject({ actingAs: { role: 'other' }, decisions: [{ candidateId: 'c1', action: 'confirm' }] });
+    await run(() => a.correct('c2', { itemKey: 'x', type: 'y', content: 1 } as any, 1));
+    expect(lib.accept.mock.calls[1][2]).toMatchObject({ actingAs: { role: 'other' } });
+  });
+
+  it('[MGD-H2] managed with no role: Confirm and Change refuse managed-session, nothing written; her own session passes no actingAs', async () => {
+    await read(GRANT, NONE, true);
+    const a = state.documents[0].actions;
+    expect(a.managed).toEqual({ role: null });
+    expect(a.canConfirm).toBe(false);
+    expect(await run(() => a.confirm(['c1'], 1))).toEqual({ ok: false, reason: 'managed-session' });
+    expect(lib.accept).not.toHaveBeenCalled();
+    act(() => root?.unmount()); root = null;
+    await read(GRANT);
+    const own = state.documents[0].actions;
+    expect(own.managed).toBeUndefined();
+    lib.accept.mockResolvedValue({ answers: [], refused: [] });
+    await run(() => own.confirm(['c1'], 1));
+    expect(lib.accept.mock.calls[0][2].actingAs).toBeUndefined();
+  });
+
+  it('[MGD-H3] a delegate\'s not-mine: refused once a value is written (delegate-not-mine), passed on before; other answers pass', async () => {
+    lib.items = [question, writtenAnswer];
+    await read(GRANT, NONE, { role: 'other' });
+    const a = state.documents[0].actions;
+    expect(await run(() => a.answer('q1', { action: 'not-mine' } as any, 1))).toEqual({ ok: false, reason: 'delegate-not-mine' });
+    expect(lib.answerQuestion).not.toHaveBeenCalled();
+    await run(() => a.answer('q1', { action: 'skip' } as any, 1));
+    expect(lib.answerQuestion).toHaveBeenCalledTimes(1);
+    act(() => root?.unmount()); root = null;
+    lib.items = [question];
+    await read(GRANT, NONE, true);
+    await run(() => state.documents[0].actions.answer('q1', { action: 'not-mine' } as any, 1));
+    expect(lib.answerQuestion).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,7 +5,8 @@ import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartDayRef, type ChartDraftEvent, type ChartRowRef } from './chartDraft';
-import { blockText, confirmsValues, type ConversationActions, type ConversationOutcome } from './conversationRun';
+import { blockText, confirmsValues, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
+import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
 import { dayText, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
@@ -202,7 +203,7 @@ export function ChartReview ({
         sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
         can={can} actions={actions} busy={busy} refused={refused}
         correcting={correcting} setCorrecting={setCorrecting} replacing={replacing} setReplacing={setReplacing} notice={notice}
-        onEnterDay={onEnterDay} onReplace={onReplace}
+        onEnterDay={onEnterDay} onReplace={isManaged(actions) ? undefined : onReplace}
         act={async (ids, fn, after) => {
           const ok = await run(ids, fn);
           if (!ok) return;
@@ -287,7 +288,7 @@ export function ChartReview ({
 
   return (
     <div className={cx('space-y-4', className)} data-chart-review=''>
-      {actions != null && !confirmsValues(actions) && <p className={muted} data-managed-session=''>{tx('managedSession')}</p>}
+      <ManagedLine actions={actions} className={muted} />
       {refusedIds.length > 0 && (
         <p className='text-sm text-red-700 dark:text-red-400' role='status' data-chart-refused-count=''>
           {refusedIds.length === 1 ? tx('chart.refusedOne') : tx('chart.refused', { n: refusedIds.length })}
