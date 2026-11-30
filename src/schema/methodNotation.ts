@@ -96,7 +96,9 @@ export interface BuildNotationInput {
   dayContext?: ComposeOptions['dayContext'];
 }
 
-const STICKER_ROW = { en: 'Sticker', fr: 'Timbre', es: 'Pegatina', it: 'Bollino', 'pt-BR': 'Selo' };
+// the sticker the method gives for what is picked (derived), never the stamp she put on her paper chart, which has a
+// row of its own with the stamp's name: "Timbre" twice could not be told apart (B-2026-11-30-17)
+const STICKER_ROW = { en: 'Expected sticker', fr: 'Timbre attendu', es: 'Pegatina esperada', it: 'Bollino previsto', 'pt-BR': 'Selo esperado' };
 const BLEEDING_ROW = { en: 'Bleeding', fr: 'Saignement', es: 'Sangrado', it: 'Sanguinamento', 'pt-BR': 'Sangramento' };
 
 /** The facet value of a `parts` value: strings as they are, `true` as 'true'; `false` / null are absent. */
