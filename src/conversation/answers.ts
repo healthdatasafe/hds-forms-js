@@ -1,6 +1,6 @@
 import type { ConversationItem, DocumentConversation } from 'hds-lib';
 import { dayText, optionLabel, tx } from './labels';
-import type { ConversationTextKey } from './conversationTexts';
+import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
 
 /** Whose app shows the conversation: the person's (her answers are "You …") or a contact's ("{name} …") */
 export type ConversationViewer = 'person' | 'contact';
@@ -9,6 +9,11 @@ export type ConversationViewer = 'person' | 'contact';
 export interface AnswerReader {
   viewer?: ConversationViewer;
   personName?: string | null;
+  /**
+   * 0.74.0: in the third person, `personName` answered for the reader (her delegate, read in her app): what names her
+   * record or her document says "your" ("{name} said the document is yours"), where a `forYou.answer.x` text exists.
+   */
+  forYou?: boolean;
 }
 
 type AnswerKey = Extract<ConversationTextKey, `answer.${string}`>;
@@ -22,7 +27,9 @@ export function personNameOf (reader?: AnswerReader | null): string {
 /** An answer text in the reader's words: `answer.x` for her, `contact.answer.x` with her name for a contact */
 function at (key: AnswerKey, vars: Record<string, string | number> = {}, reader?: AnswerReader | null): string {
   if (reader?.viewer !== 'contact') return tx(key, vars);
-  return tx(`contact.${key}` as ConversationTextKey, { ...vars, name: personNameOf(reader) });
+  const forYou = `forYou.${key}`;
+  const third = reader.forYou === true && forYou in CONVERSATION_TEXTS ? forYou : `contact.${key}`;
+  return tx(third as ConversationTextKey, { ...vars, name: personNameOf(reader) });
 }
 
 /** What one of her answers says, from what it answers (the document's conversation); a contact reads it in the third person */

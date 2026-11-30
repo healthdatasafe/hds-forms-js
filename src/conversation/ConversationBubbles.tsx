@@ -142,17 +142,23 @@ export interface ConversationAnswerBubbleProps {
    * Absent: "You …".
    */
   by?: string | null;
+  /**
+   * 0.74.0: `by` answered for the reader (her delegate, read in her own app): what names her document or her record
+   * says "your" ("Your delegate Anna said the document is yours"). Leave it off when `by` is her, read from her
+   * delegate's session ("Emma said the document is theirs").
+   */
+  byForYou?: boolean;
   className?: string;
   /** Replaces the bubble's own classes, so it looks like the host's other bubbles of hers */
   bubbleClassName?: string;
 }
 
 /** One of her answers, on her side of the conversation (a value she confirmed opens its entry) */
-export function ConversationAnswerBubble ({ answer, run, conversation, locale, timeText, onOpenValue, viewer = 'person', personName, by, className, bubbleClassName }: ConversationAnswerBubbleProps) {
+export function ConversationAnswerBubble ({ answer, run, conversation, locale, timeText, onOpenValue, viewer = 'person', personName, by, byForYou, className, bubbleClassName }: ConversationAnswerBubbleProps) {
   const contact = viewer === 'contact';
   const someoneElse = !contact && typeof by === 'string' && by.trim() !== '';
   // the words: hers ("You …"), or in the third person, of her for a contact, of `by` on her side
-  const reader = someoneElse ? { viewer: 'contact' as const, personName: by } : { viewer, personName };
+  const reader = someoneElse ? { viewer: 'contact' as const, personName: by, forYou: byForYou === true } : { viewer, personName };
   const third = contact || someoneElse;
   const name = personNameOf(reader);
   const written: Array<{ eventId: string }> = Array.isArray(answer.content.written) ? answer.content.written : [];
