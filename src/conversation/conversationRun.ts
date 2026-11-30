@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { corrections } from 'hds-lib';
 import type { cmcConversation, ValueCorrection } from 'hds-lib';
 import { tx } from './labels';
 import type { ConversationTextKey } from './conversationTexts';
@@ -57,11 +58,45 @@ export interface ConversationActions {
    * nothing and answer `{ ok: false, reason: 'managed-session' }`, and the cards disable them. Absent: true.
    */
   canConfirm?: boolean;
+  /**
+   * 0.72.0, data-model 4.63.0: a managed session (an account delegate acting for her account). With the `role` the
+   * delegate declared, `confirm` and `correct` write each value as confirmed by a delegate with that role; with none,
+   * `canConfirm` is false. Either way the delegate is never offered to remove her values: `not-mine` once a value of the
+   * document is written answers `{ ok: false, reason: 'delegate-not-mine' }`, and `ChartReview` offers no "Replace with
+   * the chart's". Absent: her own session.
+   */
+  managed?: { role: string | null };
 }
 
 /** Whether the host lets these actions confirm or correct values (not in a managed session) */
 export function confirmsValues (actions: ConversationActions | null | undefined): boolean {
   return actions != null && actions.canConfirm !== false;
+}
+
+/** Whether these actions are a delegate's (a managed session), who never removes her values */
+export function isManaged (actions: ConversationActions | null | undefined): boolean {
+  return actions?.managed != null;
+}
+
+/**
+ * The line a managed session shows above the values (null in her own session): with a declared role, what confirming
+ * does; without, why she alone confirms. `roleLabel` names the role as the reader reads it.
+ */
+export function managedNotice (actions: ConversationActions | null | undefined, roleLabel?: (role: string) => string): { text: string; confirms: boolean } | null {
+  if (actions == null) return null;
+  if (!confirmsValues(actions)) return { text: tx('managedSession'), confirms: false };
+  const role = actions.managed?.role;
+  if (role == null) return null;
+  return { text: tx('delegateConfirms', { role: (roleLabel ?? defaultRoleLabel)(role) }), confirms: true };
+}
+
+/** A `professional-role` key as she reads it (hds-lib's label when it has one, else the key) */
+function defaultRoleLabel (role: string): string {
+  try {
+    return (corrections as { professionalRoleLabel?: (r: string) => string } | undefined)?.professionalRoleLabel?.(role) ?? role;
+  } catch {
+    return role;
+  }
 }
 
 /** A refusal because of what happened since she saw it: changed by the contact, or already answered */
@@ -83,7 +118,7 @@ export function useConversationRun () {
     try {
       const out = await fn();
       const refused = 'refused' in out ? out.refused ?? [] : [];
-      if ('reason' in out) setMessage(out.reason === 'changed-since-shown' ? tx('updated') : out.reason === 'managed-session' ? tx('managedSession') : tx('failed'));
+      if ('reason' in out) setMessage(out.reason === 'changed-since-shown' ? tx('updated') : out.reason === 'managed-session' ? tx('managedSession') : out.reason === 'delegate-not-mine' ? tx('delegateNotMine') : tx('failed'));
       else if (refused.length > 0) setMessage(refused.some((r) => MEANWHILE.has(r.reason)) ? tx('updated') : tx('failed'));
       else after?.();
     } catch {

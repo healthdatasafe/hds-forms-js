@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-11-30
+
+### Added
+- **A delegate confirms with a declared role** (plan 128 D69, data-model 4.63.0, hds-lib 2.92.0):
+  `useDocumentConversations({ managed: { role } })` lets Confirm and Change write each value `confirmedBy: 'delegate'`
+  with `hdsCuration` `confirm` and the role (hds-lib `actingAs`). `managed: true` (no role) keeps refusing them with
+  `managed-session`. The actions carry `managed: { role }`; `isManaged`, `managedNotice` and `ManagedLine` (the line
+  above the values: "each value you confirm or correct is saved as confirmed by a delegate ({role})", or the old
+  managed-session line without a role). Five languages.
+
+### Fixed
+- **A delegate's `not-mine` no longer deletes her written values:** in a managed session, `not-mine` once a value of
+  the document is written answers `{ ok: false, reason: 'delegate-not-mine' }` and writes nothing ("only the account
+  holder can say it is not hers"); hds-lib 2.92.0 refuses it too.
+- **`ChartReview` offers a delegate no "Replace with the chart's"** (it removed her own records of the day): with
+  managed actions, "Keep mine" only, whatever `onReplace` the host passes.
+- Tests `[MGD-H1..3]`, `[MGD-C1]`.
+
+### Changed
+- Peer `hds-lib` `>=2.92.0`: an older hds-lib ignores `actingAs` and would stamp a delegate's value `person`.
+
 ## [0.71.1] - 2026-11-30
 
 ### Fixed

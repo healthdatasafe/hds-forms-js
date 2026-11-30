@@ -72,11 +72,14 @@ export interface DocumentConversationsOptions {
   /** Mark the proposed values her record already holds (R3, `basis: existing-value`); default true */
   autoMarkDuplicates?: boolean;
   /**
-   * A managed session: a delegate acts for her account. Values are never confirmed or corrected here (hds-lib stamps a
-   * written value `confirmedBy: 'person'`, which only she is): the actions refuse with `managed-session` and carry
-   * `canConfirm: false` (PRO-CURATION decision 6, data-model 4.59.0). A delegate corrects a written value by curation.
+   * A managed session: a delegate acts for her account. `{ role }` (0.72.0, data-model 4.63.0, hds-lib 2.92.0): the role
+   * the delegate declared (a `professional-role` key); Confirm and Change write each value `confirmedBy: 'delegate'` with
+   * `hdsCuration` `confirm` and that role. `true`, or no role: values are never confirmed or corrected here, the actions
+   * refuse with `managed-session` and carry `canConfirm: false`. Either way the actions carry `managed`, and a delegate's
+   * `not-mine` once a value of the document is written refuses with `delegate-not-mine` (a third party never removes her
+   * values). A delegate corrects a written value by curation.
    */
-  managed?: boolean;
+  managed?: boolean | { role: string };
 }
 
 const SETTLED = new Set(['awaiting-answers', 'done']);
@@ -239,7 +242,8 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   }, [connection, relKey, sharedKey, opts.alertEventsKey, version, reload]);
 
   const autoDuplicates = opts.autoMarkDuplicates !== false;
-  const managed = opts.managed === true;
+  const managedRole = typeof opts.managed === 'object' && opts.managed != null && typeof opts.managed.role === 'string' && opts.managed.role !== '' ? opts.managed.role : null;
+  const managed = opts.managed === true || managedRole != null;
   const dupTried = useRef(new Set<string>());
   const dupDone = useRef(new Set<string>());
   const [checked, setChecked] = useState(0);
@@ -273,7 +277,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
           time: times.length > 0 ? Math.min(...times) : 0,
           checking: dupKeys.some(({ k }) => !dupDone.current.has(k)),
           document: docEvents[about] ?? null,
-          actions: actionsFor(connection, rel, about, engines, reload, conversation, (ids) => provisionRef.current?.(ids) ?? Promise.resolve(), answering, managed)
+          actions: actionsFor(connection, rel, about, engines, reload, conversation, (ids) => provisionRef.current?.(ids) ?? Promise.resolve(), answering, managed ? { role: managedRole } : null)
         };
         documents.push(doc);
         for (const item of conversation.answers) answers.push({ item, document: doc });
@@ -281,7 +285,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     }
     return { documents, answers, looseNotices };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `checked` re-reads dupDone (a ref) after a check
-  }, [connection, reads, relKey, sharedIn, reload, autoDuplicates, managed, checked]);
+  }, [connection, reads, relKey, sharedIn, reload, autoDuplicates, managed, managedRole, checked]);
 
   useEffect(() => {
     if (!autoDuplicates || connection == null) return;
@@ -411,7 +415,7 @@ function itemStreamOf (itemKey: unknown): string | null {
 function actionsFor (
   connection: Pryv.Connection, rel: ConversationRel, about: string, engines: string[], reload: () => void,
   conversation: DocumentConversation, provision: (streamIds: string[]) => Promise<void>, answering: { current: Promise<unknown> },
-  managed = false
+  managed: { role: string | null } | null = null
 ): ConversationActions {
   const provisionFor = async (itemKeys: unknown[]): Promise<void> => {
     const ids = [...new Set(itemKeys.map(itemStreamOf).filter((s): s is string => s != null))];
@@ -442,26 +446,31 @@ function actionsFor (
   const r = rel as any;
   const noted = (note?: string): { note?: string } => (note != null && note !== '' ? { note } : {});
   const refusedManaged = async (): Promise<ConversationOutcome> => ({ ok: false, reason: 'managed-session' });
-  if (managed) {
-    return {
-      ...actionsFor(connection, rel, about, engines, reload, conversation, provision, answering, false),
-      confirm: refusedManaged,
-      correct: refusedManaged,
-      canConfirm: false
-    };
-  }
-  return {
+  // hds-lib 2.92.0 (data-model 4.63.0): a delegate's values carry the role it declared
+  const acting = managed?.role != null ? { actingAs: { role: managed.role } } : {};
+  const base: ConversationActions = {
     confirm: async (candidateIds, shownAt, note) => notAnswered(await call(async () => {
       await provisionFor(proposedKeys(candidateIds));
-      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: candidateIds.map((candidateId) => ({ candidateId, action: 'confirm' as const })), shownAt, engines, ...noted(note) });
+      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: candidateIds.map((candidateId) => ({ candidateId, action: 'confirm' as const })), shownAt, engines, ...noted(note), ...acting } as any);
     })),
     correct: (candidateId, correction, shownAt, note) => call(async () => {
       await provisionFor([correction.itemKey]);
-      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: [{ candidateId, action: 'correct', correction }], shownAt, engines, ...noted(note) });
+      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: [{ candidateId, action: 'correct', correction }], shownAt, engines, ...noted(note), ...acting } as any);
     }),
     dismiss: (candidateIds, action, shownAt, note) => call(() => cmcConversation.answerProposedValues(connection, r, { about, candidateIds, action, shownAt, ...noted(note) })),
     answer: (questionId, a, shownAt, note) => call(() => cmcConversation.answerQuestion(connection, r, { questionId, ...a, shownAt, ...noted(note) })),
     confirmDocument: (candidateId, correction, shownAt, note, filing) => call(() => cmcConversation.acceptProposedDocument(connection, r, { about, candidateId, shownAt, ...(correction != null ? { correction } : {}), ...noted(note), ...(filing != null ? { file: true } : {}) })),
     skipDocument: (candidateId, shownAt, note) => call(() => cmcConversation.skipProposedDocument(connection, r, { about, candidateId, shownAt, ...noted(note) }))
   };
+  if (managed == null) return base;
+  // a delegate never removes her values: `not-mine` deletes those written from the document (hds-lib refuses it too)
+  const written = conversation.answers.some((a) => (a.content.written ?? []).some((w: any) => typeof w?.eventId === 'string'));
+  const managedActions: ConversationActions = {
+    ...base,
+    answer: (questionId, a, shownAt, note) => (a as { action?: string }).action === 'not-mine' && written
+      ? Promise.resolve({ ok: false, reason: 'delegate-not-mine' })
+      : base.answer(questionId, a, shownAt, note),
+    managed: { role: managed.role }
+  };
+  return managed.role != null ? managedActions : { ...managedActions, confirm: refusedManaged, correct: refusedManaged, canConfirm: false };
 }

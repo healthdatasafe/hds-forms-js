@@ -12,6 +12,7 @@ import { AnchoredDocumentView } from './AnchoredDocumentView';
 import { anchorOn, batchCandidates, isWritten, rowBlock, shownAtOf } from './rowBlock';
 import { ValueLine, ValueReview } from './ValueParts';
 import { confirmsValues, useConversationRun, type ConversationActions } from './conversationRun';
+import { ManagedLine } from './ManagedLine';
 import type { RememberNameOptions } from './otherNames';
 import { btn, card, cx, muted, small } from './ui';
 
@@ -149,7 +150,7 @@ export function DocumentConversationCard ({
       {conv.identity !== 'not-mine' && shownValues.length > 0 && (
         <>
           <h4 className='mt-4 text-sm font-semibold'>{tx('proposedTitle')}</h4>
-          {actions != null && !confirmsValues(actions) && <p className={cx(small, 'mt-1')} data-managed-session=''>{tx('managedSession')}</p>}
+          <ManagedLine actions={actions} className={cx(small, 'mt-1')} />
           {viewer === 'person' && picture != null && <p className={cx(small, 'mt-1')} data-picture-count=''>{picture}</p>}
           {notReadBoxes != null && <p className={cx(small, 'mt-1')} data-not-read-count=''>{notReadBoxes}</p>}
           {batch.length > 1 && actions != null && (
