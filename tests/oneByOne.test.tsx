@@ -247,6 +247,57 @@ describe('[OBO] answers folded into runs', () => {
     const runs = conv.answerRuns([v('a'), v('b'), v('c'), q(), v('d'), v('e')]);
     expect(runs.map((r) => r.length)).toEqual([3, 1, 1, 1]);
   });
+
+  it('B-2026-11-27-32: one confirm that hds-lib wrote as two answers (20 + 10 values) is one line', () => {
+    const many = (n: number, from: number) => {
+      const ids = Array.from({ length: n }, (_x, i) => 'c' + (from + i));
+      return answer({ id: 'r' + from }, 'confirm', { candidateIds: ids, written: ids.map((id) => ({ candidateId: id, eventId: 'w' + id })) });
+    };
+    const runs = conv.answerRuns([many(20, 0), many(10, 20)]);
+    expect(runs.map((r) => r.length)).toEqual([2]);
+    // two single confirmations one by one stay two
+    const v = (id: string) => answer({ id }, 'confirm', { candidateIds: [id], written: [{ candidateId: id, eventId: 'w' + id }] });
+    expect(conv.answerRuns([v('a'), v('b')]).map((r) => r.length)).toEqual([1, 1]);
+  });
+});
+
+describe('[OBO] the step while the contact works, and across documents', () => {
+  const rowQ = (row: number) => question('which-row-date', { context: { grid: { row, column: 1 }, anchor: { attachmentId: 'a', page: 1 } } });
+  const dayAnswer = (q: any) => answer(q, 'confirm', { time: 1773316800, timePrecision: 'day' });
+
+  it('B-2026-11-27-28: once she dated a row, the next row stays her step while the contact proposes its values', () => {
+    const id = question('is-this-yours');
+    const [r1, r2] = [rowQ(1), rowQ(2)];
+    const items = [id, answer(id, 'confirm'), r1, r2, dayAnswer(r1)];
+    expect(conv.nextStep(of(items), E, { status: 'working' })).toMatchObject({ kind: 'question', question: { item: { id: r2.id } } });
+    // before she dated one (the first read may still be written), and once every row is dated: nothing while it works
+    expect(conv.nextStep(of([id, answer(id, 'confirm'), r1, r2]), E, { status: 'working' })).toBeNull();
+    expect(conv.nextStep(of([...items, dayAnswer(r2), pv('v')]), E, { status: 'working' })).toBeNull();
+    // her identity still open: nothing
+    expect(conv.nextStep(of([id, r1, r2, dayAnswer(r1)]), E, { status: 'working' })).toBeNull();
+  });
+
+  it('B-2026-11-27-29: what holds up the work comes first, whichever document it is about', () => {
+    const first = of([pv('a', at(1)), pv('b', { ...at(2), status: 'check' })]);
+    const otherDoc = (items: any[]) => cmcConversation.conversationOf(items.map((i) => ({ ...i, about: 'doc2', content: { ...i.content, about: 'doc2' } })), 'doc2');
+    const id2 = question('is-this-yours');
+    const r1 = rowQ(1);
+    const second = otherDoc([id2, r1]);
+    const docs = (c2: any) => [{ conversation: first, engines: E, opts: ready }, { conversation: c2, engines: E, opts: ready }];
+    expect(conv.nextStepAcross(docs(second))).toMatchObject({ index: 1, step: { question: { code: 'is-this-yours' } } });
+    expect(conv.nextStepAcross(docs(otherDoc([id2, answer(id2, 'confirm'), r1])))).toMatchObject({ index: 1, step: { question: { code: 'which-row-date' } } });
+    // nothing holds up the work: the oldest document's step
+    expect(conv.nextStepAcross(docs(otherDoc([id2, answer(id2, 'confirm'), r1, dayAnswer(r1), pv('z')])))).toMatchObject({ index: 0, step: { kind: 'value', value: { candidateId: 'b' } } });
+    expect(conv.nextStepAcross([])).toBeNull();
+  });
+
+  it('B-2026-11-27-32: the card says the bubble\'s total of values read on the picture', () => {
+    const PIC = { ...EX, backend: 'vision' };
+    const c = of([pv('a', { extraction: PIC }), pv('b', { extraction: PIC })]);
+    expect(labels.pictureText(c, 95)).toMatch(/^95 results read/);
+    expect(labels.pictureText(c, 1)).toMatch(/^2 results read/);
+    expect(labels.pictureText(of([pv('a')]), 95)).toBeNull();
+  });
 });
 
 describe('[OBO] the anchor names its document (data-model 4.25.0)', () => {

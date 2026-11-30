@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-11-30
+
+The Reader's chat flow on a paper chart and with several documents (plan 128, partner tests on demo).
+
+### Added
+- `nextStepAcross(docs)`: the step she answers next across several documents, in thread order. What holds up the
+  contact's work comes first, whichever document it is about: the first `is-this-yours`, then the first document date
+  or row, column or page day, then the oldest document's step; a summary only when none has one (B-2026-11-27-29:
+  with two documents shared, the second's questions waited behind the first's values). `StepOptions.gatingOnly`.
+  Design: provisional, Fable, D64.
+- `suggestedRowDay(conv, question)`: from row 2 on, a `which-row-date` suggests the day after the row above ends (its
+  last box with a value, not-read boxes included), once that row is dated and its values are proposed; never a day to
+  come. `QuestionCard` prop `suggestedDay`: the date field holds it until she types, with a hint ("Suggested: the day
+  after row 1 ends…", five languages); Save stays the only write. `ConversationStepBubble` and
+  `DocumentConversationCard` pass it (Mater Fecunda, 2026-11-29: the row days asked one at a time). Design:
+  provisional, Fable, D64.
+
+### Fixed
+- `nextStep`: while the contact works on the row she just dated, the next row, column or page still waiting for its day
+  stays her step; it left the thread until the values arrived (B-2026-11-27-28).
+- `answerRuns`: a confirm of many values, which hds-lib writes as several answers of 20, is one line ("You confirmed 30
+  values", not "20" then "10"); two single confirmations stay two (B-2026-11-27-32).
+- `DocumentConversationCard`: "N results read on this picture" says the status bubble's total
+  (`pictureText(conv, total)`), also once the contact deleted what she answered (B-2026-11-27-32).
+- `chartDraftOf`: a row is drawn to its last box with a value, whatever its state (`ChartDraftRow.length`): on a chart
+  shared again, the days already in her record were cut off after the last day to check; a row all in her record is
+  drawn too (B-2026-11-27-35).
+
 ## [0.66.0] - 2026-11-29
 
 ### Added

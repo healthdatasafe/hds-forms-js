@@ -173,6 +173,44 @@ describe('[CHART] chartDraftOf: a dated grid as the rows of a chart draft', () =
     expect(rows[0].ref).toEqual({ questionId: q1.id, anchor: anchor(1, 1), attachmentId: 'att1', page: 1, row: 1 });
     expect((rows[1].ref as any).questionId).toBe(q2.id);
   });
+
+  it('B-2026-11-27-35: a re-shared chart, its row partly in her record, is drawn to its last box', () => {
+    // days 1 to 11 still to check, 12 to 29 already in her record (her app marked them duplicate)
+    const items: any[] = [];
+    for (let day = 1; day <= 29; day++) items.push(mucus('m' + day, 1, day, '4'));
+    for (let day = 12; day <= 29; day++) items.push(answer(items[day - 1], 'duplicate', { candidateIds: ['m' + day], basis: 'existing-value' }));
+    // a row of which every value is in her record is still drawn
+    const [r2, r2b] = [mucus('r2', 2, 1, '4'), mucus('r2b', 2, 20, '4')];
+    items.push(r2, r2b, answer(r2, 'duplicate', { candidateIds: ['r2'] }), answer(r2b, 'duplicate', { candidateIds: ['r2b'] }));
+    const { rows } = conv.chartDraftOf(of(items));
+    expect(rows[0].days.map((d) => d.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(rows[0].length).toBe(29);
+    expect(rows[1]).toMatchObject({ id: 'att1:1:2', days: [], length: 20 });
+  });
+
+  it('a row day is suggested from the row above: the day after its last box (provisional, Fable, D64)', () => {
+    const q1 = rowQ(1);
+    const q2 = rowQ(2);
+    const q3 = rowQ(3);
+    const base = [q1, q2, q3, mucus('a', 1, 1, '4'), mucus('b', 1, 27, '4'), notRead('n', 1, 29), dayAnswer(q1, '2026-01-05')];
+    const qv = (c: any, q: any) => c.questions.find((x: any) => x.item.id === q.id);
+    let c = of(base);
+    // row 1: 5 January to 2 February (29 boxes, the last one not read): row 2 starts on 3 February
+    expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBe('2026-02-03');
+    // row 3: row 2 not dated yet; row 1 has no row above; a day to come is never suggested
+    expect(conv.suggestedRowDay(c, qv(c, q3), '2026-11-30')).toBeNull();
+    expect(conv.suggestedRowDay(c, qv(c, q1), '2026-11-30')).toBeNull();
+    expect(conv.suggestedRowDay(c, qv(c, q2), '2026-02-01')).toBeNull();
+    // row 2 dated, its values not proposed yet (the contact works on them): nothing yet
+    c = of([...base, dayAnswer(q2, '2026-02-04')]);
+    expect(conv.suggestedRowDay(c, qv(c, q3), '2026-11-30')).toBeNull();
+    // only not-read boxes on the row above: its values are not proposed
+    c = of([q1, q2, notRead('n1', 1, 1), notRead('n2', 1, 30), dayAnswer(q1, '2026-01-05')]);
+    expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBeNull();
+    // row 1 skipped: nothing
+    c = of([q1, q2, mucus('a', 1, 1, '4'), answer(q1, 'skip')]);
+    expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBeNull();
+  });
 });
 
 describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => {
@@ -219,6 +257,16 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(button('Confirm', detail()!)).toBeNull();
     await click(button('Already in my record', detail()!));
     expect(a.dismiss).toHaveBeenCalledWith(['a1'], 'duplicate', expect.any(Number));
+  });
+
+  it('B-2026-11-27-35: a row whose last days are in her record is drawn to its last box', async () => {
+    const q1 = rowQ(1);
+    const items: any[] = [q1, dayAnswer(q1, '2026-01-05')];
+    for (let day = 1; day <= 20; day++) items.push(mucus('m' + day, 1, day, '4'));
+    for (let day = 12; day <= 20; day++) items.push(answer(items[day + 1], 'duplicate', { candidateIds: ['m' + day] }));
+    await render(review(actions(), {}, items));
+    expect(container.querySelector('.hdsfc-cycle .hdsfc-title')!.textContent).toContain('20 days');
+    expect(dayButton(0, 11)).not.toBeNull();
   });
 
   it('the day\'s detail sits under its own row, before the next row and the legend; it follows the day to another row', async () => {

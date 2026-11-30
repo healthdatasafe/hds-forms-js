@@ -46,6 +46,11 @@ export interface QuestionCardProps {
    * once it may write other names (PROFILE.md § Other names, after the production sweep).
    */
   rememberName?: RememberNameOptions | null;
+  /**
+   * A `which-row-date`: the day suggested for its marked box (`suggestedRowDay`), in the date field while she has not
+   * typed in it, with its hint. Never saved by itself.
+   */
+  suggestedDay?: string | null;
 }
 
 /** A date of `context.dates`; `anchor` (4.47.0) where it is printed, for a date read on a picture */
@@ -109,7 +114,7 @@ function birthText (identity: { birthDate?: unknown; birthDay?: unknown }, local
  * `which-date`, the options of a choice question, the printed line it is about. An unknown or third-party code is shown,
  * not answerable (R8). Answered: what she answered.
  */
-export function QuestionCard ({ question, about, contactName, sourceOf, busy = false, canUndoMatch = false, canChangeDay = false, onAnswer, locale, loadPdfJs, pdfOptions, className, variant = 'panel', rememberName }: QuestionCardProps) {
+export function QuestionCard ({ question, about, contactName, sourceOf, busy = false, canUndoMatch = false, canChangeDay = false, onAnswer, locale, loadPdfJs, pdfOptions, className, variant = 'panel', rememberName, suggestedDay }: QuestionCardProps) {
   const c = question.item.content;
   // no name or birth date read: the document's header block (`context.anchor`) is what she answers on, shown at once
   // (a `which-column-date`, 4.39.0, is answered the same way: she types the day printed above the marked column)
@@ -123,6 +128,10 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
   const [showDoc, setShowDoc] = useState(((question.code === 'is-this-yours' && c.context?.identity == null) || rowDate) && question.state !== 'answered');
   const [changing, setChanging] = useState(false);
   const [otherDay, setOtherDay] = useState('');
+  // the suggested day fills the field until she types in it (it may arrive after the card showed)
+  const [typed, setTyped] = useState(false);
+  const suggestion = question.code === 'which-row-date' && !typed && suggestedDay != null && isRowDay(suggestedDay) ? suggestedDay : null;
+  const rowDay = suggestion ?? otherDay;
   const [pickingDay, setPickingDay] = useState(false);
   const dayId = useId();
   const answer = question.answer?.content ?? null;
@@ -216,9 +225,14 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
           {rowDate && (
             <span className='inline-flex flex-wrap items-center gap-2'>
               <label htmlFor={dayId} className='sr-only'>{tx(dayLabel)}</label>
-              <input id={dayId} type='date' value={otherDay} max={today()} onChange={(e) => setOtherDay(e.target.value)} className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800' />
-              <button type='button' className={btn.primary} disabled={!can || !isRowDay(otherDay)} onClick={() => { setChanging(false); send({ action: 'confirm', time: dayToTime(otherDay), timePrecision: 'day' }); }}>{tx('save')}</button>
+              <input id={dayId} type='date' value={rowDay} max={today()} onChange={(e) => { setTyped(true); setOtherDay(e.target.value); }} className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800' />
+              <button type='button' className={btn.primary} disabled={!can || !isRowDay(rowDay)} onClick={() => { setChanging(false); send({ action: 'confirm', time: dayToTime(rowDay), timePrecision: 'day' }); }}>{tx('save')}</button>
             </span>
+          )}
+          {suggestion != null && (
+            <p className={cx(small, 'w-full')} data-row-day-suggested={suggestion}>
+              {tx('row-date.suggested', { n: Number((c.grid ?? c.context?.grid)?.row) - 1 })}
+            </p>
           )}
           {['which-specimen', 'which-unit', 'which-analyte', 'is-fasting', 'which-document-kind'].includes(question.code) && (
             <>
@@ -264,7 +278,7 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
       )}
       {toRemember != null && rememberName != null && <RememberNameOffer key={toRemember} printed={toRemember} onRemember={(name) => rememberName.onRemember(name)} />}
       {rowDate && question.state === 'answered' && !changing && canChangeDay && can && (
-        <button type='button' className={btn.link} onClick={() => { setOtherDay(typeof answer?.time === 'number' ? new Date(answer.time * 1000).toISOString().slice(0, 10) : ''); setChanging(true); setShowDoc(true); }}>{tx('row-date.change')}</button>
+        <button type='button' className={btn.link} onClick={() => { setTyped(true); setOtherDay(typeof answer?.time === 'number' ? new Date(answer.time * 1000).toISOString().slice(0, 10) : ''); setChanging(true); setShowDoc(true); }}>{tx('row-date.change')}</button>
       )}
       {question.state === 'skipped' && <p className={cx(small, 'mt-1')}>{tx('state.skipped')}</p>}
     </div>

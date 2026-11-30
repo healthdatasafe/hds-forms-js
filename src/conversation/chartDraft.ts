@@ -91,23 +91,33 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
   const streamOf = (itemKey: string): string => opts.streamOf?.(itemKey) ?? modelStreamOf(itemKey) ?? itemKey;
 
   interface Box { ref: ChartDayRef; events: ChartDraftEvent[]; edited: boolean }
-  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; boxes: Map<number, Box> }
+  /** `last`: the row's last box with a value, whatever its state, so a row is drawn to its end (B-2026-11-27-35) */
+  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; last: number; boxes: Map<number, Box> }
   const rows = new Map<string, Row>();
   const attachments: string[] = [];
 
-  const boxOf = (pv: ProposedValueView): Box | null => {
+  const rowOf = (pv: ProposedValueView): Row | null => {
     const c = pv.item.content;
     const rowKey = gridRowKey(c);
     const column = c.grid?.column;
     if (rowKey == null || boxKey(c) == null || !Number.isInteger(column) || column < 1 || !Number.isInteger(c.grid?.row)) return null;
-    const anchor = anchorOn<ChartAnchor>(c.anchor, conv.about);
     let row = rows.get(rowKey);
     if (row == null) {
       const attachmentId = typeof c.anchor?.attachmentId === 'string' ? c.anchor.attachmentId : null;
       if (!attachments.includes(attachmentId ?? '')) attachments.push(attachmentId ?? '');
-      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), boxes: new Map() };
+      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), last: 0, boxes: new Map() };
       rows.set(rowKey, row);
     }
+    row.last = Math.max(row.last, column);
+    return row;
+  };
+
+  const boxOf = (pv: ProposedValueView): Box | null => {
+    const row = rowOf(pv);
+    if (row == null) return null;
+    const c = pv.item.content;
+    const column: number = c.grid.column;
+    const anchor = anchorOn<ChartAnchor>(c.anchor, conv.about);
     let box = row.boxes.get(column);
     if (box == null) {
       box = { ref: { candidateIds: [], notReadIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
@@ -120,6 +130,9 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
   for (const pv of conv.proposedValues) {
     const c = pv.item.content;
     if (c.grid == null) continue;
+    // a day she answered already (in her record, set aside, asked for) is not drawn as a draft, but the row goes on to
+    // it: her records on that day are drawn there
+    rowOf(pv);
     if (notRead(c)) {
       if (pv.state !== 'open') continue;
       boxOf(pv)?.ref.notReadIds.push(pv.candidateId);
@@ -161,7 +174,8 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       byDay.set(day, box.ref);
       return { day, events: box.events, state, ref: box.ref };
     });
-    return { id: row.key, ...(startDate != null ? { startDate } : {}), ref, days: draftDays };
+    const lastDraft = draftDays.length > 0 ? draftDays[draftDays.length - 1].day : 0;
+    return { id: row.key, ...(startDate != null ? { startDate } : {}), ...(row.last > lastDraft ? { length: row.last } : {}), ref, days: draftDays };
   });
   return { rows: out, days };
 }

@@ -105,6 +105,12 @@ question · 4 answered", "See everything" opening the `DocumentConversationCard`
 notices (`NoticeBubble`), and **one** `ConversationStepBubble` as the contact's last bubble: the next step, with replies
 she just taps.
 
+**Several documents** (`nextStepAcross(docs)`, in thread order, oldest first): what holds up the contact's work comes
+first, whichever document it is about (the first `is-this-yours`, then the first document date or row, column or page
+day: `nextStep(…, { gatingOnly: true })`), then the oldest document's step, a summary only when none has one.
+**While the contact works** on the row she just dated, the next row, column or page waiting for its day stays her step.
+From row 2 on, a `which-row-date` suggests the day after the row above ends (`suggestedRowDay`; she checks and saves it).
+
 **The order of steps** (`nextStep`, a pure function of the conversation: leaving and coming back shows the same step):
 `is-this-yours` (nothing is written before it, R3) → the document's date and kind when the contact proposes them (§ 4,
 `proposed-document`) → the document's `which-date` → the questions about one value (a `choose` brings a re-proposal
@@ -289,7 +295,8 @@ this document that carries `clientData.hdsSourceAnchor` gets "See it on the docu
 A dated grid of a charting method (Creighton, data-model 4.36.0) checked as a chart, beside her own records:
 `chartDraftOf(conversation, { streamOf?, written? })` → `{ rows, days }`, the rows of hds-feminine-cycle-ui's
 `buildCycleChart({ draftRows })` (one per page and `grid.row`, a day per box; `draft`, `edited`, `incomplete`, `unread`;
-dated by her `which-row-date` answer). `ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
+dated by her `which-row-date` answer; a row goes on to its last box with a value, whatever its state, `length`, so the
+days already in her record are drawn with her records). `ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
 lang?, contactName?, onEnterDay?, onReplace?, streamOf?, loadPdfJs?, pdfOptions? })` draws the chart (`CycleChart`) and,
 under the row of the day she taps (above the next row and the legend), that day: what was read, her answers, its box on
 her document, Previous / Next. A draft day: Confirm,
