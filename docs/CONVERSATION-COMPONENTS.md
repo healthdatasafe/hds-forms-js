@@ -26,6 +26,7 @@ the item's kind and code, never on an app code.
 | 0.50.0 to 0.54.1 | ≥ 2.70.0 | ≥ 4.36.0 |
 | 0.55.0 | ≥ 2.74.0 | ≥ 4.39.0 |
 | 0.56.0 to 0.62.0 | ≥ 2.74.0 | ≥ 4.39.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.72.0 | ≥ 2.92.0 | ≥ 4.63.0 (a delegate's confirm), and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -378,7 +379,13 @@ relationship, or covered by its grant (R11).
 `listDocumentAlerts` per relationship, each with its `stream`), `provisionStreams?(streamIds)` (create the items' model
 streams before a value is written: an account that never used an item has none), `onGranted?()` (her app granted a
 relationship its conversation children: read the relationships again), `autoConfirmIdentity?` (default true),
-`autoMarkDuplicates?` (default true).
+`autoMarkDuplicates?` (default true), `managed?` (a managed session, an account delegate acting for her account:
+`{ role }`, 0.72.0, the `professional-role` the delegate declared, lets Confirm and Change write each value as
+confirmed by a delegate with that role, data-model 4.63.0; `true` or no role refuses them with `managed-session` and
+`canConfirm: false`. Either way the actions carry `managed`, a delegate's `not-mine` once a value is written answers
+`delegate-not-mine`, and `ChartReview` offers no "Replace with the chart's". `ManagedLine` shows the line above the
+values. A delegate works with a contact only once she granted it its children and shared child: hds-lib
+`prepareForDelegates`, in her own session).
 
 **State:** `documents` (per document: `key`, `rel`, `about`, `conversation`, `status`, `notices`, `engines` (the
 vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her answers with their document),
