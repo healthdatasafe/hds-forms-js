@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-11-30
+
+### Added
+- **`ConversationAnswerBubble` `byForYou`** (plan 128 D69): her delegate's answer, read in her own app, says "yours"
+  where it names her document or her record: "Your delegate Anna said the document is yours" (not "is theirs"), also
+  for `not-mine` and the duplicates. `AnswerReader.forYou` and five `forYou.answer.*` texts in five languages. Without
+  it (her own answers read from her delegate's session) the third person stays. `[BY2]`.
+
 ## [0.73.0] - 2026-11-30
 
 ### Added

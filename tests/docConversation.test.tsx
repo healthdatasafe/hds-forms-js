@@ -566,6 +566,21 @@ describe('[DOC] the document step and her note', () => {
     expect(container.textContent).toContain('You confirmed 2 values');
   });
 
+  it('[BY2] her delegate answered for her (byForYou): her document and her record are "yours", in every locale (0.74.0)', async () => {
+    const q = item('question', { code: 'is-this-yours' }, 100);
+    const c = of([q, answer(q, 'confirm')]);
+    await render(<conv.ConversationAnswerBubble answer={c.answers[0]} conversation={c} by='Your delegate Anna' byForYou />);
+    expect(container.textContent).toContain('Your delegate Anna said the document is yours');
+    await render(<conv.ConversationAnswerBubble answer={c.answers[0]} conversation={c} by='Emma' />);
+    expect(container.textContent).toContain('Emma said the document is theirs');
+    const keys = Object.keys(conv.CONVERSATION_TEXTS).filter((k) => k.startsWith('forYou.'));
+    expect(keys.sort()).toEqual(['forYou.answer.duplicate', 'forYou.answer.duplicateAuto', 'forYou.answer.duplicateAutoOne', 'forYou.answer.mine', 'forYou.answer.not-mine']);
+    for (const k of keys) {
+      const t = (conv.CONVERSATION_TEXTS as any)[k];
+      for (const lang of ['en', 'fr', 'es', 'it', 'pt-BR']) expect(typeof t[lang] === 'string' && t[lang].includes('{name}'), `${k} ${lang}`).toBe(true);
+    }
+  });
+
   it('her answer bubble shows its note', async () => {
     const a = answer({ id: 'x' }, 'confirm', { candidateIds: ['a'], written: [{ candidateId: 'a', eventId: 'w' }], note: 'fasting' });
     await render(<conv.ConversationAnswerBubble answer={a} />);
