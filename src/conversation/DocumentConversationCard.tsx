@@ -4,6 +4,8 @@ import type { AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
 import { QuestionCard, type QuestionAnswer } from './QuestionCard';
+import { suggestedRowDay } from './rowDaySuggestion';
+import { conversationProgress } from './nextStep';
 import { TaskStatusLine } from './ConversationBubbles';
 import type { ConversationViewer } from './answers';
 import { AnchoredDocumentView } from './AnchoredDocumentView';
@@ -102,7 +104,8 @@ export function DocumentConversationCard ({
   const pvOf = (candidateId: unknown): ProposedValueView | null => conv.proposedValues.find((p) => p.candidateId === candidateId) ?? null;
   // a replaced value is shown once, through what replaced it
   const shownValues = conv.proposedValues.filter((p) => p.state !== 'replaced');
-  const picture = pictureText(conv);
+  // the same total as the status bubble above (B-2026-11-27-32)
+  const picture = pictureText(conv, conversationProgress(conv, engines, { status: workStatus ?? null }).values);
   const notReadBoxes = notReadText(conv);
   const writtenRows = new Set(conv.proposedValues.filter((p) => isWritten(conv, p)).map((p) => gridRowKey(p.item.content)));
   // the contact's `counts` also count the values of rows not dated yet: once her conversation lists values or questions,
@@ -136,7 +139,7 @@ export function DocumentConversationCard ({
           />
         ))}
         {conv.identity !== 'not-mine' && docQuestions.map((q) => (
-          <QuestionCard key={q.item.id} question={q} contactName={contactName} sourceOf={sourceOf} busy={busy != null} canChangeDay={!done && !writtenRows.has(gridRowKey(q.item.content) ?? '')} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />
+          <QuestionCard key={q.item.id} question={q} contactName={contactName} sourceOf={sourceOf} busy={busy != null} canChangeDay={!done && !writtenRows.has(gridRowKey(q.item.content) ?? '')} suggestedDay={suggestedRowDay(conv, q)} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />
         ))}
         {conv.identity !== 'not-mine' && valueQuestions.map((q) => (
           <QuestionCard key={q.item.id} question={q} about={pvOf(q.item.content.candidateId)} contactName={contactName} sourceOf={sourceOf} busy={busy != null} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />

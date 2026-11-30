@@ -157,9 +157,12 @@ export function proposalText (p: { itemKey?: string; type?: string; content?: un
  * A picture may not be read in full, and nothing in an answer says so: how many results were read on it, for her to
  * compare with the page. Null for a document read from its text (`extraction.backend` `text-layer`, or not given).
  */
-export function pictureText (conv: DocumentConversation): string | null {
-  const n = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && readOnPicture(pv.item.content) && !notRead(pv.item.content)).length;
-  if (n === 0) return null;
+export function pictureText (conv: DocumentConversation, total?: number): string | null {
+  const present = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && readOnPicture(pv.item.content) && !notRead(pv.item.content)).length;
+  if (present === 0) return null;
+  // `total`: the status bubble's own count (`conversationProgress().values`), so both say the same number, also once
+  // the contact deleted what she answered (B-2026-11-27-32)
+  const n = total != null && total > present ? total : present;
   return n === 1 ? tx('picture.readOne', { n }) : tx('picture.read', { n });
 }
 

@@ -46,6 +46,11 @@ export interface StepOptions extends RowBlockOptions {
    * proposed document is a step
    */
   document?: { type?: string; trashed?: boolean; time?: number; content?: any; clientData?: Record<string, any> } | null;
+  /**
+   * Only what holds up the contact's work: `is-this-yours`, the document's `which-date`, the days of its rows, columns
+   * and pages; null when none waits (`nextStepAcross`)
+   */
+  gatingOnly?: boolean;
 }
 
 type ProposedDocumentView = cmcConversation.ProposedDocumentView;
@@ -83,8 +88,21 @@ export function documentOrder (values: ProposedValueView[]): ProposedValueView[]
 const openQuestion = (q: QuestionView, includeSkipped: boolean): boolean => q.answerable && (q.state === 'open' || (includeSkipped && q.state === 'skipped'));
 
 /**
- * The next step about one document, or null when nothing waits for her (or the contact still works, or the document is
- * not hers). In order: `is-this-yours` (nothing is written before it, R3); the document's `which-date`, or the
+ * While the contact works on the row she just dated (it proposes that row's values), the next row, column or page still
+ * waiting for her day stays her step (B-2026-11-27-28: the card left the thread until the values arrived). Only once she
+ * dated one: before that, the contact may still be writing its first read.
+ */
+function dayWhileWorking (conv: DocumentConversation, includeSkipped: boolean): ConversationStep | null {
+  if (conv.identity === 'open') return null;
+  const days = conv.questions.filter((q) => ROW_DATE_CODES.has(q.code));
+  if (!days.some((q) => q.state === 'answered')) return null;
+  const next = days.filter((q) => openQuestion(q, includeSkipped)).sort((x, y) => byPlace(x.item, y.item))[0];
+  return next != null ? { kind: 'question', key: itemKey(next.item), question: next, about: null } : null;
+}
+
+/**
+ * The next step about one document, or null when nothing waits for her (or the contact still works, apart from the
+ * next day to give once she dated a row, or the document is not hers). In order: `is-this-yours` (nothing is written before it, R3); the document's `which-date`, or the
  * `which-row-date` of each row of a dated grid; the questions
  * about one value (a `choose` brings a re-proposal while she goes on); the values to `check`; the values read clearly,
  * offered first as one batch (`batchMin`; never a value to check, never one asked about), then one by one; then one
@@ -95,15 +113,26 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
   if (conv.identity === 'not-mine') return null;
   // on hold (4.33.0), maybe after `done`: a proposed date and kind stays answerable (it does not hold up the work), no more
   const held = opts.status === ON_HOLD;
-  if (opts.status !== undefined && !SETTLED.has(opts.status ?? '') && !held) return null;
-  if (held && conv.identity === 'open') return null;
   const includeSkipped = opts.includeSkipped === true;
+  if (opts.status !== undefined && !SETTLED.has(opts.status ?? '') && !held) return dayWhileWorking(conv, includeSkipped);
+  if (held && conv.identity === 'open') return null;
   const blockOpts: RowBlockOptions = opts.status !== undefined ? { status: opts.status } : {};
   const pvOf = (candidateId: unknown): ProposedValueView | null => conv.proposedValues.find((p) => p.candidateId === candidateId) ?? null;
   const question = (q: QuestionView): ConversationStep => ({ kind: 'question', key: itemKey(q.item), question: q, about: pvOf(q.item.content.candidateId) });
 
   const identity = conv.questions.find((q) => q.code === 'is-this-yours' && openQuestion(q, includeSkipped));
   if (identity != null) return held ? null : question(identity);
+  // a dated grid (4.36.0): the day of a box of each row, top to bottom; the contact proposes the row's values after it
+  // a table read per column on a picture (4.39.0): the day of each column, left to right, the same way
+  // a document dated per page (4.49.0): the day of each page, in page order
+  const dates = (): ConversationStep | null => {
+    const documentDate = conv.questions.find((q) => q.code === 'which-date' && q.item.content.candidateId == null && openQuestion(q, includeSkipped));
+    if (documentDate != null) return question(documentDate);
+    const rowDates = conv.questions.filter((q) => ROW_DATE_CODES.has(q.code) && openQuestion(q, includeSkipped)).sort((x, y) => byPlace(x.item, y.item));
+    return rowDates.length > 0 ? question(rowDates[0]) : null;
+  };
+  // a proposed date and kind does not hold up the work (on hold, it stays answerable): not gating
+  if (opts.gatingOnly === true) return held ? null : dates();
   const deferred = new Set(includeSkipped ? [] : opts.deferred ?? []);
   // the document itself (4.26.0): its kind and date asked, then the contact's proposal of both
   const proposed = (conv.proposedDocuments ?? []).find((pd) => !deferred.has(pd.candidateId) &&
@@ -116,13 +145,8 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
     return { kind: 'document', key: itemKey(proposed.item), proposed, pending };
   }
   if (held) return null;
-  const documentDate = conv.questions.find((q) => q.code === 'which-date' && q.item.content.candidateId == null && openQuestion(q, includeSkipped));
-  if (documentDate != null) return question(documentDate);
-  // a dated grid (4.36.0): the day of a box of each row, top to bottom; the contact proposes the row's values after it
-  // a table read per column on a picture (4.39.0): the day of each column, left to right, the same way
-  // a document dated per page (4.49.0): the day of each page, in page order
-  const rowDates = conv.questions.filter((q) => ROW_DATE_CODES.has(q.code) && openQuestion(q, includeSkipped)).sort((x, y) => byPlace(x.item, y.item));
-  if (rowDates.length > 0) return question(rowDates[0]);
+  const dated = dates();
+  if (dated != null) return dated;
   const aboutValues = conv.questions.filter((q) => q.item.content.candidateId != null && !DOCUMENT_CODES.has(q.code) && openQuestion(q, includeSkipped));
   if (aboutValues.length > 0) {
     const order = documentOrder(conv.proposedValues).map((p) => p.candidateId);
@@ -161,6 +185,36 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
   if (keptAside.length + waiting.length + skipped.length + unanswerable.length + inRecord.length === 0) return null;
   const ids = [...keptAside, ...waiting.map((w) => w.value), ...skipped, ...inRecord].map((pv) => itemKey(pv.item)).concat(unanswerable.map((q) => itemKey(q.item)));
   return { kind: 'summary', key: 'summary:' + ids.join(','), keptAside, waiting, skipped, unanswerable, alreadyInRecord: inRecord };
+}
+
+/** One document for `nextStepAcross`: its conversation, the engines vouched for it, its `nextStep` options */
+export interface StepDocument {
+  conversation: DocumentConversation;
+  engines: readonly string[];
+  opts?: StepOptions;
+}
+
+/**
+ * The step she answers next across several documents, in thread order (oldest first): what holds up the contact's work
+ * comes first, whichever document it is about (B-2026-11-27-29, provisional, Fable, D64: with two documents shared, the
+ * second's `is-this-yours` and row days waited behind the first's values). In order: the first `is-this-yours`; else the
+ * first document's date or row, column or page day; else the first document with a step; a summary only when none has
+ * one, the latest document's. `index` is the document's place in `docs`.
+ */
+export function nextStepAcross (docs: readonly StepDocument[]): { index: number; step: ConversationStep } | null {
+  const gating = docs.map((d) => nextStep(d.conversation, d.engines, { ...d.opts, gatingOnly: true }));
+  const identity = gating.findIndex((s) => s?.kind === 'question' && s.question.code === 'is-this-yours');
+  if (identity >= 0) return { index: identity, step: gating[identity]! };
+  const dated = gating.findIndex((s) => s != null);
+  if (dated >= 0) return { index: dated, step: gating[dated]! };
+  let summary: { index: number; step: ConversationStep } | null = null;
+  for (let index = 0; index < docs.length; index++) {
+    const step = nextStep(docs[index].conversation, docs[index].engines, docs[index].opts);
+    if (step == null) continue;
+    if (step.kind !== 'summary') return { index, step };
+    summary = { index, step };
+  }
+  return summary;
 }
 
 /**

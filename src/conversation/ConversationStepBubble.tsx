@@ -6,6 +6,7 @@ import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDoc
 import type { PdfJsLike } from './pdfjs';
 import { documentKindLabel, isPartlyRead, itemLabel, lineText, notReadText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
 import { QuestionCard } from './QuestionCard';
+import { suggestedRowDay } from './rowDaySuggestion';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { TaskStatusLine } from './ConversationBubbles';
 import { anchorOn, shownAtOf } from './rowBlock';
@@ -152,6 +153,7 @@ export function ConversationStepBubble ({
         sourceOf={sourceOf}
         busy={busy != null}
         onAnswer={actions != null ? (a) => { run('q', () => actions.answer(step.question.item.id, a, shownAt, noteArg)); } : null}
+        suggestedDay={suggestedRowDay(conversation, step.question)}
         locale={locale}
         loadPdfJs={loadPdfJs}
         pdfOptions={pdfOptions}

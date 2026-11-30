@@ -208,6 +208,13 @@ export const CONVERSATION_TEXTS = {
   'grid.notRead': { en: '{n} boxes with writing were not read.', fr: '{n} cases écrites n’ont pas été lues.', es: '{n} casillas con escritura no se leyeron.', it: '{n} caselle scritte non sono state lette.', 'pt-BR': '{n} quadros com escrita não foram lidos.' },
   'row-date.label': { en: 'The day of the marked box', fr: 'Le jour de la case marquée', es: 'El día de la casilla marcada', it: 'Il giorno della casella segnata', 'pt-BR': 'O dia do quadro marcado' },
   'row-date.change': { en: 'Change the day', fr: 'Changer le jour', es: 'Cambiar el día', it: 'Cambia il giorno', 'pt-BR': 'Alterar o dia' },
+  'row-date.suggested': {
+    en: 'Suggested: the day after row {n} ends. Check it against your chart and change it if this cycle started on another day.',
+    fr: 'Proposé : le jour après la fin de la ligne {n}. Vérifiez-le sur votre tableau et changez-le si ce cycle a commencé un autre jour.',
+    es: 'Sugerido: el día después del final de la fila {n}. Compruébelo en su gráfica y cámbielo si este ciclo empezó otro día.',
+    it: 'Suggerito: il giorno dopo la fine della riga {n}. Lo verifichi sulla sua tabella e lo cambi se questo ciclo è iniziato un altro giorno.',
+    'pt-BR': 'Sugerido: o dia depois do fim da linha {n}. Confira no seu gráfico e altere se este ciclo começou em outro dia.'
+  },
   'column-date.label': { en: 'The day above the marked column', fr: 'Le jour au-dessus de la colonne marquée', es: 'El día encima de la columna marcada', it: 'Il giorno sopra la colonna segnata', 'pt-BR': 'O dia acima da coluna marcada' },
   // a document dated per page (4.49.0): the day of one page, asked with the page shown; no date offered
   'page-date.label': { en: 'The day of the results on this page', fr: 'Le jour des résultats de cette page', es: 'El día de los resultados de esta página', it: 'Il giorno dei risultati di questa pagina', 'pt-BR': 'O dia dos resultados desta página' },

@@ -70,15 +70,18 @@ const isValueConfirm = (a: ConversationItem): boolean => a.content.action === 'c
 
 /**
  * Her answers in order, a run of `minRun` or more value confirmations in a row folded into one group (one bubble:
- * "You confirmed 12 values"); every other answer alone. One by one, each confirmation is its own answer.
+ * "You confirmed 12 values"); every other answer alone. One by one, each confirmation is its own answer. A run with a
+ * confirmation of several values folds from two: hds-lib writes one confirm of many values as several answers (20
+ * values each), and one tap is one line (B-2026-11-27-32: a row of 30 values read "20" then "10").
  */
 export function answerRuns (answers: ConversationItem[], minRun: number = 3): ConversationItem[][] {
   // her app settling a proposed document with nothing left to apply (`basis: not-pending`) is no answer of hers to show
   const sorted = answers.filter((a) => a.content.basis !== 'not-pending').sort((a, b) => a.created - b.created);
   const out: ConversationItem[][] = [];
   let run: ConversationItem[] = [];
+  const several = (a: ConversationItem): boolean => Array.isArray(a.content.candidateIds) && a.content.candidateIds.length > 1;
   const flush = (): void => {
-    if (run.length >= minRun) out.push(run);
+    if (run.length >= minRun || (run.length >= 2 && run.some(several))) out.push(run);
     else for (const a of run) out.push([a]);
     run = [];
   };
