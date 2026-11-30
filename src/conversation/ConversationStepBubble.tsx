@@ -4,7 +4,7 @@ import type { ConversationAlert, DocumentConversation, ProposedValueView } from 
 import { DocumentFieldsEditor } from './DocumentFieldsEditor';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { documentKindLabel, isPartlyRead, itemLabel, partlyText, lineText, notReadText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
+import { documentKindLabel, frequencyMissing, isPartlyRead, itemLabel, lineText, notReadText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
 import { QuestionCard } from './QuestionCard';
 import { suggestedRowDay } from './rowDaySuggestion';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
@@ -173,7 +173,8 @@ export function ConversationStepBubble ({
         <p className='text-sm'>{readBefore}<span className='font-semibold'>{lineText(c)}</span>{readAfter}</p>
         {item != null && value != null && <p className='text-sm font-semibold'>{saveText(pv, item, value, 'step.save', 'step.saveOn')}</p>}
         {c.status === 'check' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('step.check')}</p>}
-        {isPartlyRead(c, conversation) && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{partlyText(c, conversation)}</p>}
+        {frequencyMissing(c) && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-no-frequency=''>{tx('grid.noFrequency')}</p>}
+        {isPartlyRead(c, conversation) && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('grid.partly')}</p>}
         {/* her answer before her document: on a phone the picture takes the screen, and Confirm fell under it */}
         {correcting === step.key && c.proposal != null
           ? (

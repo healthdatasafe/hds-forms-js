@@ -259,6 +259,14 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(a.dismiss).toHaveBeenCalledWith(['a1'], 'duplicate', expect.any(Number));
   });
 
+  it('B-2026-11-30-10 (data-model 4.59.1): a code with no frequency says none is written on that value, never that the box was not read', async () => {
+    const q1 = rowQ(1);
+    await render(review(actions(), {}, [q1, dayAnswer(q1, '2026-01-05'), mucus('w1', 1, 1, '10KL')]));
+    await click(dayButton(0, 1));
+    expect(detail()!.querySelector('[data-candidate="w1"] [data-no-frequency]')!.textContent).toBe('No frequency (X1, X2, X3, AD) is written in this box.');
+    expect(detail()!.textContent).not.toContain('Part of this box was not read');
+  });
+
   it('a box read in part whose code has its frequency says a part of it was not read', async () => {
     const q1 = rowQ(1);
     await render(review(actions(), {}, [q1, dayAnswer(q1, '2026-01-05'), mucus('f1', 1, 1, '10KL', { frequency: 'X2' }), notRead('nf', 1, 1)]));
@@ -394,9 +402,9 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(a.dismiss).toHaveBeenCalledWith(['n6'], 'skip', expect.any(Number));
 
     await click(dayButton(0, 5));
-    // its code read with no frequency: the part not read may be a frequency never written (Easy-Monitor, Fable, D64)
-    expect(detail()!.textContent).toContain('No frequency (X1, X2, X3, AD) was read in this box.');
-    expect(detail()!.textContent).not.toContain('Part of this box was not read');
+    // a part not read, and its code has no frequency: both are said (data-model 4.59.1)
+    expect(detail()!.textContent).toContain('Part of this box was not read');
+    expect(detail()!.textContent).toContain('No frequency (X1, X2, X3, AD) is written in this box.');
     await click(button('Confirm', detail()!));
     expect(a.confirm).toHaveBeenCalledWith(['a5'], expect.any(Number));
   });
