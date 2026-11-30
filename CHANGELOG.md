@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-11-30
+
+### Added
+- **`ConversationAnswerBubble` `by`** (plan 128 D69): an answer someone else gave for her account (her delegate, or
+  her seen from a delegate's session) reads in the third person with that name, on her side ("Your delegate Anna
+  confirmed 29 values", not "You confirmed…"). The host says who (hds-lib 2.93.0 `ConversationItem.createdBy`,
+  `delegateOfAccess`). `[BY1]`.
+
 ## [0.72.0] - 2026-11-30
 
 ### Added

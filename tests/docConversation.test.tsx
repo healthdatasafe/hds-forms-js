@@ -555,6 +555,17 @@ describe('[DOC] the document step and her note', () => {
     expect(container.textContent).toContain('HDS Reader could not read this document yet');
   });
 
+  it('[BY1] an answer someone else gave for her account names them, on her side (0.73.0, D69)', async () => {
+    const a = answer({ id: 'x' }, 'confirm', { candidateIds: ['a', 'b'], written: [{ candidateId: 'a', eventId: 'w' }], note: 'row 1' });
+    await render(<conv.ConversationAnswerBubble answer={a} by='Your delegate Anna' />);
+    expect(container.textContent).toContain('Your delegate Anna confirmed 2 values');
+    expect(container.textContent).not.toContain('You confirmed');
+    expect(container.querySelector('[data-answer-note]')?.textContent).toBe('Your delegate Anna’s note: row 1');
+    expect(container.querySelector('[data-answer-by]')?.className).toContain('justify-end');
+    await render(<conv.ConversationAnswerBubble answer={a} by='  ' />);
+    expect(container.textContent).toContain('You confirmed 2 values');
+  });
+
   it('her answer bubble shows its note', async () => {
     const a = answer({ id: 'x' }, 'confirm', { candidateIds: ['a'], written: [{ candidateId: 'a', eventId: 'w' }], note: 'fasting' });
     await render(<conv.ConversationAnswerBubble answer={a} />);
