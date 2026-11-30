@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-11-30
+
+### Fixed
+- `nextStepAcross`: `StepDocument.checking` (her app still checks a document's values against her record): its next
+  row, column or page day, its identity or its date stays the step; only its values wait. The host skipped the whole
+  document meanwhile, so each time a row's values arrived the next row's day left the thread (B-2026-11-27-28, seen on
+  demo: 4 to 6 s on a synthetic chart).
+
 ## [0.67.0] - 2026-11-30
 
 The Reader's chat flow on a paper chart and with several documents (plan 128, partner tests on demo).

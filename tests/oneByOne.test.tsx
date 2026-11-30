@@ -291,6 +291,17 @@ describe('[OBO] the step while the contact works, and across documents', () => {
     expect(conv.nextStepAcross([])).toBeNull();
   });
 
+  it('B-2026-11-27-28: while her app checks a row\'s new values against her record, the next row\'s day stays the step', () => {
+    const id = question('is-this-yours');
+    const [r1, r2] = [rowQ(1), rowQ(2)];
+    const c = of([id, answer(id, 'confirm'), r1, r2, dayAnswer(r1), pv('v1', { grid: { row: 1, column: 1 }, anchor: { attachmentId: 'a', page: 1 } })]);
+    expect(conv.nextStepAcross([{ conversation: c, engines: E, opts: ready, checking: true }])).toMatchObject({ index: 0, step: { question: { item: { id: r2.id } } } });
+    // every row dated: its values wait for the check
+    const all = of([id, answer(id, 'confirm'), r1, r2, dayAnswer(r1), dayAnswer(r2), pv('v1')]);
+    expect(conv.nextStepAcross([{ conversation: all, engines: E, opts: ready, checking: true }])).toBeNull();
+    expect(conv.nextStepAcross([{ conversation: all, engines: E, opts: ready }])).toMatchObject({ step: { kind: 'value' } });
+  });
+
   it('B-2026-11-27-32: the card says the bubble\'s total of values read on the picture', () => {
     const PIC = { ...EX, backend: 'vision' };
     const c = of([pv('a', { extraction: PIC }), pv('b', { extraction: PIC })]);

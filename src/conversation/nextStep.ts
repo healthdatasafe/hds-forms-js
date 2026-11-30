@@ -192,14 +192,21 @@ export interface StepDocument {
   conversation: DocumentConversation;
   engines: readonly string[];
   opts?: StepOptions;
+  /**
+   * Her app still checks which of its values her record holds (`DocumentConversationData.checking`): no value of it is
+   * offered meanwhile, but what holds up the work is (B-2026-11-27-28: the next row's day left the thread each time a
+   * row's values arrived)
+   */
+  checking?: boolean;
 }
 
 /**
  * The step she answers next across several documents, in thread order (oldest first): what holds up the contact's work
  * comes first, whichever document it is about (B-2026-11-27-29, provisional, Fable, D64: with two documents shared, the
  * second's `is-this-yours` and row days waited behind the first's values). In order: the first `is-this-yours`; else the
- * first document's date or row, column or page day; else the first document with a step; a summary only when none has
- * one, the latest document's. `index` is the document's place in `docs`.
+ * first document's date or row, column or page day (also while her app checks a document's values against her record);
+ * else the first document with a step, never one still `checking`; a summary only when none has one, the latest
+ * document's. `index` is the document's place in `docs`.
  */
 export function nextStepAcross (docs: readonly StepDocument[]): { index: number; step: ConversationStep } | null {
   const gating = docs.map((d) => nextStep(d.conversation, d.engines, { ...d.opts, gatingOnly: true }));
@@ -209,6 +216,7 @@ export function nextStepAcross (docs: readonly StepDocument[]): { index: number;
   if (dated >= 0) return { index: dated, step: gating[dated]! };
   let summary: { index: number; step: ConversationStep } | null = null;
   for (let index = 0; index < docs.length; index++) {
+    if (docs[index].checking === true) continue;
     const step = nextStep(docs[index].conversation, docs[index].engines, docs[index].opts);
     if (step == null) continue;
     if (step.kind !== 'summary') return { index, step };
