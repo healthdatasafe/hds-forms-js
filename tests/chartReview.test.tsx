@@ -413,7 +413,9 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     const check = container.querySelector('[data-chart-row-check]')!;
     expect(check.querySelector('[role="region"]')!.getAttribute('aria-label')).toBe('Your document, Row 1');
     expect(a.confirm).not.toHaveBeenCalled();
-    await click(button('Confirm the 3 days', check));
+    // the row is named in the line and on the button (Mater Fecunda: "Confirm the day" read as the day's own confirm)
+    expect(check.textContent).toContain('Row 1: look at the row on your chart first.');
+    await click(button('Confirm the 3 days of Row 1', check));
     // never the same, the different, the part read, the not read, the corrected
     expect(a.confirm).toHaveBeenCalledWith(['a3', 'a3b', 'a4', 'a8'], expect.any(Number));
     expect(container.querySelector('[data-chart-row-check]')).toBeNull();

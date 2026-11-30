@@ -379,6 +379,7 @@ export function ConversationStepBubble ({
           {progress != null && progressText(progress) !== '' && <> · {progressText(progress)}</>}
         </p>
         {picture != null && <p className={cx(small, 'mb-2')} data-picture-count=''>{picture}</p>}
+        {(step.kind === 'document' || step.kind === 'question') && step.last === true && <p className='mb-1 text-sm font-medium' data-step-last=''>{tx('step.documentLast')}</p>}
         {body}
         {noteArg != null && step.kind !== 'summary' && (
           <div className='mt-2 rounded-md border border-dashed border-gray-300 p-2 text-sm dark:border-gray-600' data-note-draft=''>

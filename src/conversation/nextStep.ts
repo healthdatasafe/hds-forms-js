@@ -11,9 +11,13 @@ import { ON_HOLD } from './workInProgress';
  * back shows the same step). `key` changes when what the step shows changes (ids and `modified`).
  */
 export type ConversationStep =
-  | { kind: 'question'; key: string; question: QuestionView; about: ProposedValueView | null }
-  /** A proposed document (4.26.0): the document's date and kind, `pending` the fields still waiting on it */
-  | { kind: 'document'; key: string; proposed: ProposedDocumentView; pending: DocumentField[] }
+  /** `last`: a question about the proposed document, and nothing else would wait for her once it is answered */
+  | { kind: 'question'; key: string; question: QuestionView; about: ProposedValueView | null; last?: boolean }
+  /**
+   * A proposed document (4.26.0): the document's date and kind, `pending` the fields still waiting on it; `last`: nothing
+   * else would wait for her once it is answered ("One last thing about this document.")
+   */
+  | { kind: 'document'; key: string; proposed: ProposedDocumentView; pending: DocumentField[]; last?: boolean }
   | { kind: 'value'; key: string; value: ProposedValueView }
   | { kind: 'batch'; key: string; values: ProposedValueView[] }
   | {
@@ -139,10 +143,17 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
     (pd.state === 'open' || (includeSkipped && pd.state === 'skipped')) && cmcConversation.documentProposalRefusal(pd, opts.document, conv) == null);
   const docQuestion = conv.questions.find((q) => DOCUMENT_CODES.has(q.code) && openQuestion(q, includeSkipped) &&
     (proposed == null || q.item.content.candidateId === proposed.candidateId));
-  if (docQuestion != null && proposed != null) return { kind: 'question', key: itemKey(docQuestion.item), question: docQuestion, about: null };
+  // the proposal set aside, nothing else (or only the summary) would wait: it is the last thing (provisional, Fable, D64)
+  const lastFor = (candidateId: string): boolean => {
+    const rest = nextStep(conv, engines, { ...opts, includeSkipped: false, deferred: [...(opts.deferred ?? []), candidateId] });
+    return rest == null || rest.kind === 'summary';
+  };
+  if (docQuestion != null && proposed != null) {
+    return { kind: 'question', key: itemKey(docQuestion.item), question: docQuestion, about: null, ...(lastFor(proposed.candidateId) ? { last: true } : {}) };
+  }
   if (proposed != null) {
     const pending = cmcConversation.pendingFieldsOf(opts.document);
-    return { kind: 'document', key: itemKey(proposed.item), proposed, pending };
+    return { kind: 'document', key: itemKey(proposed.item), proposed, pending, ...(lastFor(proposed.candidateId) ? { last: true } : {}) };
   }
   if (held) return null;
   const dated = dates();

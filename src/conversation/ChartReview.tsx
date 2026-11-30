@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { buildCycleChart, canChart, CycleChart, daysToCheck, nextToCheck, registry } from 'hds-feminine-cycle-ui';
 import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-feminine-cycle-ui';
 import type { DocumentConversation, ProposedValueView } from 'hds-lib';
@@ -88,6 +88,11 @@ export function ChartReview ({
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [rowOpen, setRowOpen] = useState<string | null>(null);
+  // one row's check at a time: the one she opens comes into view, its row named (provisional, Fable, D64)
+  const rowCheckRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (rowOpen != null) rowCheckRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [rowOpen]);
   const [notice, setNotice] = useState<string | null>(null);
   const [refused, setRefused] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -251,8 +256,8 @@ export function ChartReview ({
     }
     const at = shownAt(ids);
     return (
-      <div className={cx(card, 'mt-2 space-y-2')} data-chart-row-check={c.id}>
-        <p className='text-sm'>{tx('chart.rowCheck', { n })}</p>
+      <div ref={rowCheckRef} className={cx(card, 'mt-2 space-y-2')} data-chart-row-check={c.id}>
+        <p className='text-sm'>{tx('chart.rowCheck', { n, row: name })}</p>
         <AnchoredDocumentView
           source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
           anchor={ref.anchor != null ? { page: ref.anchor.page, bbox: ref.anchor.bbox } : null}
@@ -265,7 +270,7 @@ export function ChartReview ({
             type='button' className={btn.primary} disabled={!can}
             onClick={async () => { if (await run(ids, () => actions.confirm(ids, at))) setRowOpen(null); }}
           >
-            {n === 1 ? tx('chart.rowYesOne') : tx('chart.rowYes', { n })}
+            {n === 1 ? tx('chart.rowYesOne', { row: name }) : tx('chart.rowYes', { n, row: name })}
           </button>
           <button type='button' className={btn.ghost} disabled={busy} onClick={() => setRowOpen(null)}>{tx('cancel')}</button>
         </div>

@@ -88,6 +88,21 @@ describe('[DOC] nextStep: a proposed document', () => {
     expect(conv.nextStep(of([pv('a'), d]), E, { ...ready, deferred: ['d1'] })).toMatchObject({ kind: 'value' });
   });
 
+  it('"One last thing": the proposal is `last` only when nothing else would wait once it is answered (provisional, Fable, D64)', () => {
+    const d = pdoc('d1');
+    // a value still waits: not last
+    expect(conv.nextStep(of([pv('a'), d]), E, ready)).not.toHaveProperty('last');
+    // everything else answered (the chart handled): last
+    const a = pv('a');
+    const done = conv.nextStep(of([a, d, answer(a, 'confirm', { candidateIds: ['a'], written: [{ candidateId: 'a', eventId: 'w' }] })]), E, ready) as any;
+    expect(done).toMatchObject({ kind: 'document', last: true });
+    // its kind question too
+    const kindQ = question('which-document-kind', { candidateId: 'd1', options: ['laboratory-report', 'other'] });
+    expect(conv.nextStep(of([d, kindQ]), E, ready)).toMatchObject({ kind: 'question', last: true });
+    // reviewing what was set aside never loops
+    expect(conv.nextStep(of([d]), E, { ...ready, includeSkipped: true })).toMatchObject({ kind: 'document', last: true });
+  });
+
   it('on hold (4.33.0), also after done: it stays answerable, nothing else is a step', () => {
     const d = pdoc('d1');
     const kindQ = question('which-document-kind', { candidateId: 'd1', options: ['laboratory-report', 'other'] });
