@@ -135,34 +135,44 @@ export interface ConversationAnswerBubbleProps {
   viewer?: ConversationViewer;
   /** Her name, for a contact's app; "The person" without it */
   personName?: string | null;
+  /**
+   * 0.73.0 (plan 128 D69): on her side, an answer someone else gave for her account (her account delegate, in a managed
+   * session; or her, seen from her delegate's session): who, as the host names them ("Your delegate Anna"). The words
+   * are in the third person with that name ("Your delegate Anna confirmed 29 values"); the bubble stays on her side.
+   * Absent: "You …".
+   */
+  by?: string | null;
   className?: string;
   /** Replaces the bubble's own classes, so it looks like the host's other bubbles of hers */
   bubbleClassName?: string;
 }
 
 /** One of her answers, on her side of the conversation (a value she confirmed opens its entry) */
-export function ConversationAnswerBubble ({ answer, run, conversation, locale, timeText, onOpenValue, viewer = 'person', personName, className, bubbleClassName }: ConversationAnswerBubbleProps) {
-  const reader = { viewer, personName };
+export function ConversationAnswerBubble ({ answer, run, conversation, locale, timeText, onOpenValue, viewer = 'person', personName, by, className, bubbleClassName }: ConversationAnswerBubbleProps) {
   const contact = viewer === 'contact';
+  const someoneElse = !contact && typeof by === 'string' && by.trim() !== '';
+  // the words: hers ("You …"), or in the third person, of her for a contact, of `by` on her side
+  const reader = someoneElse ? { viewer: 'contact' as const, personName: by } : { viewer, personName };
+  const third = contact || someoneElse;
   const name = personNameOf(reader);
   const written: Array<{ eventId: string }> = Array.isArray(answer.content.written) ? answer.content.written : [];
   const confirmed = (run ?? []).reduce((n, a) => n + (Array.isArray(a.content.candidateIds) ? a.content.candidateIds.length : 1), 0);
   const text = run != null && run.length > 1
-    ? (contact
+    ? (third
         ? tx(confirmed === 1 ? 'contact.answer.confirmOne' : 'contact.answer.confirm', { n: confirmed, name })
         : (confirmed === 1 ? tx('answer.confirmOne') : tx('answer.confirm', { n: confirmed })))
     : answerText(answer, conversation ?? null, locale, reader);
   const first = written[0]?.eventId;
   const note = typeof answer.content.note === 'string' && answer.content.note !== '' ? answer.content.note : null;
   return (
-    <div className={cx('flex', contact ? 'justify-start' : 'justify-end', className)} data-answer-viewer={viewer}>
+    <div className={cx('flex', contact ? 'justify-start' : 'justify-end', className)} data-answer-viewer={viewer} {...(someoneElse ? { 'data-answer-by': '' } : {})}>
       <div className={bubbleClassName ?? (contact ? bubbleIn : bubbleOut)}>
-        <span className='sr-only'>{contact ? tx('fromContact', { name }) : tx('fromYou')}: </span>
+        <span className='sr-only'>{third ? tx('fromContact', { name }) : tx('fromYou')}: </span>
         {first != null && onOpenValue != null
           ? <button type='button' className='text-left underline-offset-2 hover:underline' onClick={() => onOpenValue(first)}>{text}</button>
           : text}
         {note != null && (
-          <span className='mt-1 block text-sm italic' data-answer-note=''>{contact ? tx('contact.note', { name, note }) : tx('note.yours', { note })}</span>
+          <span className='mt-1 block text-sm italic' data-answer-note=''>{third ? tx('contact.note', { name, note }) : tx('note.yours', { note })}</span>
         )}
         {timeText != null && <span className='float-right mt-1.5 ml-3 text-xs leading-none text-gray-500'>{timeText}</span>}
       </div>
