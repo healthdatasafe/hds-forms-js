@@ -18,8 +18,8 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
   contactName: string;
   /** The day it would be saved on, when it is said (`valueDayText`) */
   day?: string | null;
-  /** Its box of a dated grid was not read in full (`isPartlyRead`) */
-  partly?: boolean;
+  /** Its box of a dated grid was not read in full (`isPartlyRead`): true, or the line to say (`partlyText`) */
+  partly?: boolean | string;
 }) {
   const c = pv.item.content;
   const proposed = c.proposal != null ? proposalText(c.proposal) : null;
@@ -36,7 +36,7 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
     <div>
       <p className='text-sm'><span className='sr-only'>{tx('printedAs')}: </span><span className='font-semibold'>{lineText(c)}</span></p>
       {proposed != null && item != null && <p className={cx(small, 'mt-1')}>{day != null ? tx('wouldSaveOn', { item, value: proposed, day }) : tx('wouldSave', { item, value: proposed })}</p>}
-      {partly && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('grid.partly')}</p>}
+      {partly !== undefined && partly !== false && partly !== '' && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400'>{typeof partly === 'string' ? partly : tx('grid.partly')}</p>}
       {note}
       {pv.state === 'skipped' && <p className={cx(small, 'mt-1')}>{tx('state.skipped')}</p>}
     </div>

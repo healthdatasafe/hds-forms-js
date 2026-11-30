@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConversationAlert, DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
+import { gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, partlyText, pictureText, tx, valueDayText } from './labels';
 import { QuestionCard, type QuestionAnswer } from './QuestionCard';
 import { suggestedRowDay } from './rowDaySuggestion';
 import { conversationProgress } from './nextStep';
@@ -164,7 +164,7 @@ export function DocumentConversationCard ({
               const open = reviewing === pv.candidateId && !written;
               return (
                 <li key={pv.item.id} className='rounded-md border border-gray-200 p-3 dark:border-gray-700' data-candidate={pv.candidateId}>
-                  <ValueLine pv={pv} block={block} written={written} contactName={contactName} day={valueDayText(pv, conv.proposedValues, locale, conv)} partly={isPartlyRead(pv.item.content, conv)} />
+                  <ValueLine pv={pv} block={block} written={written} contactName={contactName} day={valueDayText(pv, conv.proposedValues, locale, conv)} partly={isPartlyRead(pv.item.content, conv) ? partlyText(pv.item.content, conv) : false} />
                   {!open && !written && (pv.state === 'open' || pv.state === 'skipped') && actions != null && (
                     <div className='mt-2 flex flex-wrap gap-2'>
                       {block == null && <button type='button' className={btn.outline} disabled={!can} onClick={() => { setReviewing(pv.candidateId); setCorrecting(false); setMessage(null); }}>{tx('review')}</button>}

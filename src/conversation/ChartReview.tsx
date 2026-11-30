@@ -7,7 +7,7 @@ import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartDayRef, type ChartDraftEvent, type ChartRowRef } from './chartDraft';
 import { blockText, confirmsValues, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
-import { dayText, itemLabel, lineText, proposalText, tx } from './labels';
+import { dayText, frequencyNotReadIn, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
 import { shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
@@ -457,7 +457,7 @@ function DayDetail ({
           ))}
         </ul>
       </div>
-      {state === 'incomplete' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('grid.partly')}</p>}
+      {state === 'incomplete' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-chart-partly=''>{tx(frequencyNotReadIn([...read, ...notReadPvs]) ? 'grid.noFrequency' : 'grid.partly')}</p>}
       {state === 'unread' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('chart.unread')}</p>}
       {day.relation === 'differs' && <p className='text-sm'>{tx('chart.differs')}</p>}
       {day.relation === 'same' && <p className='text-sm'>{tx('chart.same')}</p>}

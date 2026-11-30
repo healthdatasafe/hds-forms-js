@@ -203,6 +203,13 @@ export const CONVERSATION_TEXTS = {
   'question.which-date': { en: 'On which day was the sample taken?', fr: 'Quel jour le prélèvement a-t-il été fait ?', es: '¿Qué día se tomó la muestra?', it: 'In che giorno è stato eseguito il prelievo?', 'pt-BR': 'Em que dia a amostra foi coletada?' },
   // a dated grid (4.36.0): the day of one box, asked with the box shown
   'grid.box': { en: 'Row {row}, box {column}', fr: 'Ligne {row}, case {column}', es: 'Fila {row}, casilla {column}', it: 'Riga {row}, casella {column}', 'pt-BR': 'Linha {row}, quadro {column}' },
+  'grid.noFrequency': {
+    en: 'No frequency (X1, X2, X3, AD) was read in this box. Look at it on your chart: if none is written and the rest matches, nothing is missing.',
+    fr: 'Aucune fréquence (X1, X2, X3, AD) n’a été lue dans cette case. Regardez-la sur votre tableau : si aucune n’est écrite et que le reste correspond, il ne manque rien.',
+    es: 'No se leyó ninguna frecuencia (X1, X2, X3, AD) en esta casilla. Revísela en su gráfica: si no hay ninguna escrita y el resto coincide, no falta nada.',
+    it: 'In questa casella non è stata letta nessuna frequenza (X1, X2, X3, AD). La controlli sulla sua tabella: se non ne è scritta nessuna e il resto corrisponde, non manca nulla.',
+    'pt-BR': 'Nenhuma frequência (X1, X2, X3, AD) foi lida neste quadro. Confira no seu gráfico: se nenhuma estiver escrita e o resto estiver igual, não falta nada.'
+  },
   'grid.partly': { en: 'Part of this box was not read: look at it on your document.', fr: 'Une partie de cette case n’a pas été lue : regardez-la sur votre document.', es: 'Una parte de esta casilla no se leyó: revísela en su documento.', it: 'Una parte di questa casella non è stata letta: la controlli sul suo documento.', 'pt-BR': 'Parte deste quadro não foi lida: confira no seu documento.' },
   'grid.notReadOne': { en: '{n} box with writing was not read.', fr: '{n} case écrite n’a pas été lue.', es: '{n} casilla con escritura no se leyó.', it: '{n} casella scritta non è stata letta.', 'pt-BR': '{n} quadro com escrita não foi lido.' },
   'grid.notRead': { en: '{n} boxes with writing were not read.', fr: '{n} cases écrites n’ont pas été lues.', es: '{n} casillas con escritura no se leyeron.', it: '{n} caselle scritte non sono state lette.', 'pt-BR': '{n} quadros com escrita não foram lidos.' },
