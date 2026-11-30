@@ -204,11 +204,11 @@ export const CONVERSATION_TEXTS = {
   // a dated grid (4.36.0): the day of one box, asked with the box shown
   'grid.box': { en: 'Row {row}, box {column}', fr: 'Ligne {row}, case {column}', es: 'Fila {row}, casilla {column}', it: 'Riga {row}, casella {column}', 'pt-BR': 'Linha {row}, quadro {column}' },
   'grid.noFrequency': {
-    en: 'No frequency (X1, X2, X3, AD) was read in this box. Look at it on your chart: if none is written and the rest matches, nothing is missing.',
-    fr: 'Aucune fréquence (X1, X2, X3, AD) n’a été lue dans cette case. Regardez-la sur votre tableau : si aucune n’est écrite et que le reste correspond, il ne manque rien.',
-    es: 'No se leyó ninguna frecuencia (X1, X2, X3, AD) en esta casilla. Revísela en su gráfica: si no hay ninguna escrita y el resto coincide, no falta nada.',
-    it: 'In questa casella non è stata letta nessuna frequenza (X1, X2, X3, AD). La controlli sulla sua tabella: se non ne è scritta nessuna e il resto corrisponde, non manca nulla.',
-    'pt-BR': 'Nenhuma frequência (X1, X2, X3, AD) foi lida neste quadro. Confira no seu gráfico: se nenhuma estiver escrita e o resto estiver igual, não falta nada.'
+    en: 'No frequency (X1, X2, X3, AD) is written in this box.',
+    fr: 'Aucune fréquence (X1, X2, X3, AD) n’est écrite dans cette case.',
+    es: 'No hay ninguna frecuencia (X1, X2, X3, AD) escrita en esta casilla.',
+    it: 'In questa casella non è scritta nessuna frequenza (X1, X2, X3, AD).',
+    'pt-BR': 'Nenhuma frequência (X1, X2, X3, AD) está escrita neste quadro.'
   },
   'grid.partly': { en: 'Part of this box was not read: look at it on your document.', fr: 'Une partie de cette case n’a pas été lue : regardez-la sur votre document.', es: 'Una parte de esta casilla no se leyó: revísela en su documento.', it: 'Una parte di questa casella non è stata letta: la controlli sul suo documento.', 'pt-BR': 'Parte deste quadro não foi lida: confira no seu documento.' },
   'grid.notReadOne': { en: '{n} box with writing was not read.', fr: '{n} case écrite n’a pas été lue.', es: '{n} casilla con escritura no se leyó.', it: '{n} casella scritta non è stata letta.', 'pt-BR': '{n} quadro com escrita não foi lido.' },

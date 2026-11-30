@@ -219,27 +219,15 @@ export function isPartlyRead (c: Record<string, any>, conv: DocumentConversation
 }
 
 /**
- * A box with a part not read whose mucus value has no frequency: the engine writes the same `not-read` for a frequency
- * not read and for none written, so her app says which part may be missing (Easy-Monitor 2026-11-30; provisional,
- * Fable, D64; until the engine names the case)
+ * A Creighton observation proposed without its frequency (`source.annotations.frequency`): no frequency is written in its
+ * box, said on the value itself, never that the box was not read (data-model 4.59.1, B-2026-11-30-10; Easy-Monitor)
  */
-export function isFrequencyNotRead (c: Record<string, any>, conv: DocumentConversation): boolean {
-  const key = boxKey(c);
-  if (key == null) return false;
-  return frequencyNotReadIn(conv.proposedValues.filter((pv) => pv.state !== 'replaced' && boxKey(pv.item.content) === key));
-}
-
-/** `isFrequencyNotRead` on the values of one box */
-export function frequencyNotReadIn (box: ReadonlyArray<{ item: { content: Record<string, any> } }>): boolean {
-  return box.some((pv) => notRead(pv.item.content)) && box.some((pv) => {
-    const p = pv.item.content.proposal;
-    return p?.itemKey === 'body-vulva-mucus-inspect' && p.content?.source?.annotations?.frequency == null;
-  });
-}
-
-/** The line of a box not read in full (`isPartlyRead`): its frequency not read (`isFrequencyNotRead`), else a part of it */
-export function partlyText (c: Record<string, any>, conv: DocumentConversation): string {
-  return tx(isFrequencyNotRead(c, conv) ? 'grid.noFrequency' : 'grid.partly');
+export function frequencyMissing (c: Record<string, any> | null | undefined): boolean {
+  const p = c?.proposal;
+  if (p?.itemKey !== 'body-vulva-mucus-inspect') return false;
+  const source = p.content?.source;
+  if (source == null || typeof source !== 'object' || (source.key != null && source.key !== 'creighton')) return false;
+  return source.annotations?.frequency == null;
 }
 
 /** How many boxes with writing were not read (a dated grid), null when none */

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-11-30
+
+### Changed
+- A Creighton observation proposed without its frequency (`source.annotations.frequency`) says so on the value: "No
+  frequency (X1, X2, X3, AD) is written in this box." (`grid.noFrequency`, five languages; `frequencyMissing` in labels),
+  in `DocumentConversationCard`, `ConversationStepBubble` and `ChartReview`'s day. It is not a box not read (data-model
+  4.59.1, B-2026-11-30-10; the engine stops writing a `not-read` for it from v0.30.0). "Part of this box was not read"
+  again means only a part of the box not proposed. Replaces 0.69.0's inference (`isFrequencyNotRead`,
+  `frequencyNotReadIn`, `partlyText`, never exported from the package) and its text.
+
 ## [0.69.0] - 2026-11-30
 
 ### Changed

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { ProposedValueView, ValueCorrection } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { itemLabel, lineText, proposalText, reasonText, tx } from './labels';
+import { frequencyMissing, itemLabel, lineText, proposalText, reasonText, tx } from './labels';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { anchorOn, type RowBlock } from './rowBlock';
 import { btn, cx, small } from './ui';
@@ -18,8 +18,8 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
   contactName: string;
   /** The day it would be saved on, when it is said (`valueDayText`) */
   day?: string | null;
-  /** Its box of a dated grid was not read in full (`isPartlyRead`): true, or the line to say (`partlyText`) */
-  partly?: boolean | string;
+  /** Its box of a dated grid was not read in full (`isPartlyRead`) */
+  partly?: boolean;
 }) {
   const c = pv.item.content;
   const proposed = c.proposal != null ? proposalText(c.proposal) : null;
@@ -36,7 +36,8 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
     <div>
       <p className='text-sm'><span className='sr-only'>{tx('printedAs')}: </span><span className='font-semibold'>{lineText(c)}</span></p>
       {proposed != null && item != null && <p className={cx(small, 'mt-1')}>{day != null ? tx('wouldSaveOn', { item, value: proposed, day }) : tx('wouldSave', { item, value: proposed })}</p>}
-      {partly !== undefined && partly !== false && partly !== '' && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400'>{typeof partly === 'string' ? partly : tx('grid.partly')}</p>}
+      {frequencyMissing(c) && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400' data-no-frequency=''>{tx('grid.noFrequency')}</p>}
+      {partly && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('grid.partly')}</p>}
       {note}
       {pv.state === 'skipped' && <p className={cx(small, 'mt-1')}>{tx('state.skipped')}</p>}
     </div>
