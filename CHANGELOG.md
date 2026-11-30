@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-11-30
+
+Mater Fecunda's pt-BR re-test of the Reader on demo (0105, 2026-11-30). Design: provisional, Fable, D64.
+
+### Added
+- `ConversationStep` `last` (a proposed document, or its kind or date question): nothing else would wait for her once
+  it is answered. `ConversationStepBubble` then leads with "One last thing about this document." (`step.documentLast`,
+  five languages): after the chart was handled, the document question left in the thread read as stale.
+
+### Changed
+- `ChartReview`: the row check names its row, in its line ("Row 3: look at the row on your chart first…") and on its
+  button ("Confirm the 5 days of Row 3", "Confirm the day of Row 3"); "Confirm the day" read as the day's own Confirm.
+  One row check at a time, as before: the one she opens is scrolled into view.
+
 ## [0.67.1] - 2026-11-30
 
 ### Fixed
