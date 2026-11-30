@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-11-30
+
+### Added
+- `ContactWorkingIndicator` `holdCode` (data-model 4.60.0 `task-status.holdCode`, hds-lib 2.88.0 `holdCodeOf`): on hold
+  for a known reason, it says the contact has the document, not read yet, and why: `daily-limit` "Today’s reading limit
+  is reached: it will be read within a day or so." (never "tomorrow": the limit resets on the UTC day and what waits is
+  not read in order), `busy` "The reading service is busy: it will try again on its own.", `paused` "Reading is paused
+  for now." Absent or unknown: "cannot read it right now", as before. Five languages (B-2026-11-30-12, plan 128).
+
 ## [0.70.0] - 2026-11-30
 
 ### Changed

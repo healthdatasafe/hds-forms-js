@@ -18,6 +18,11 @@ export interface ContactWorkingIndicatorProps {
   sinceS?: number | null;
   /** The time (seconds); default: the device's, moving by itself */
   nowS?: number;
+  /**
+   * Why an `on-hold` waits (data-model 4.60.0 `task-status.holdCode`, hds-lib `holdCodeOf`): `daily-limit`, `busy`,
+   * `paused` are said; absent or unknown, the general words ("cannot read it right now")
+   */
+  holdCode?: string | null;
   locale?: string;
   className?: string;
   /** Replaces the bubble's own classes, so it looks like the host's other bubbles from the contact */
@@ -32,7 +37,9 @@ export interface ContactWorkingIndicatorProps {
  * the next one. Announced politely to screen readers, once per state: the moving time is for the eye, they hear since
  * when. The dots stand still when the person asks for reduced motion.
  */
-export function ContactWorkingIndicator ({ contactName, status, documentTitle, sinceS, nowS, locale, className, bubbleClassName }: ContactWorkingIndicatorProps) {
+const HOLD_CODES = new Set(['daily-limit', 'busy', 'paused']);
+
+export function ContactWorkingIndicator ({ contactName, status, documentTitle, sinceS, nowS, holdCode, locale, className, bubbleClassName }: ContactWorkingIndicatorProps) {
   const now = useNowS(sinceS, nowS);
   const vars = { name: contactName, title: documentTitle ?? '' };
   const doc = documentTitle != null && documentTitle !== '';
@@ -47,7 +54,9 @@ export function ContactWorkingIndicator ({ contactName, status, documentTitle, s
         ? tx(doc ? 'working.reading' : 'working.readingNoTitle', vars)
         : tx(doc ? 'working.other' : 'working.otherNoTitle', vars);
   // past `working`: the moving time for the eye, since when for a screen reader
-  const key = state === 'not-started' ? 'working.notStarted' : state === 'on-hold' ? 'working.onHold' : 'working.noNews';
+  // on hold for a known reason: the contact has it, not read yet, and why (plan 128, B-2026-11-30-12)
+  const reason = state === 'on-hold' && holdCode != null && HOLD_CODES.has(holdCode) ? tx(`hold.${holdCode}` as ConversationTextKey) : null;
+  const key = state === 'not-started' ? 'working.notStarted' : state === 'on-hold' ? (reason != null ? 'working.held' : 'working.onHold') : 'working.noNews';
   const said = (since: boolean) => {
     const full = `${key}${since ? 'Since' : ''}${doc ? '' : 'NoTitle'}` as ConversationTextKey;
     const age = now - (sinceS ?? now);
@@ -72,6 +81,7 @@ export function ContactWorkingIndicator ({ contactName, status, documentTitle, s
             <>
               <span aria-hidden='true'>{said(false)}</span>
               <span className='sr-only'>{said(true)}</span>
+              {reason != null && <>{' '}<span data-hold-code={holdCode}>{reason}</span></>}
               {' '}<span>{tx(state === 'on-hold' ? 'status.onHoldKept' : 'status.kept')}</span>
             </>
             )}
