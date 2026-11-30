@@ -562,6 +562,19 @@ describe('[CONV-UI] bubbles and texts', () => {
       expect(text()).toContain('HDS Reader has your document and cannot read it right now (over an hour).');
       await render(<conv.ContactWorkingIndicator key='t' contactName='HDS Reader' status='on-hold' />);
       expect(container.querySelector('[data-working-indicator="on-hold"]')).not.toBeNull();
+      // with its reason (data-model 4.60.0 holdCode): said instead of "cannot read it right now"; unknown: as before
+      await render(<conv.ContactWorkingIndicator key='d' contactName='HDS Reader' status='on-hold' holdCode='daily-limit' documentTitle='Lab report' sinceS={T} nowS={T + 720} locale='en-US' />);
+      expect(text()).toContain('HDS Reader has “Lab report”, not read yet (12 min).');
+      expect(container.querySelector('[data-hold-code="daily-limit"]')!.textContent).toBe('Today’s reading limit is reached: it will be read within a day or so.');
+      expect(text()).not.toMatch(/cannot read|tomorrow/);
+      expect(heard()).toMatch(/^HDS Reader has “Lab report”, not read yet, since .+\. Today’s reading limit/);
+      await render(<conv.ContactWorkingIndicator key='b' contactName='HDS Reader' status='on-hold' holdCode='busy' sinceS={T} nowS={T + 720} />);
+      expect(text()).toContain('HDS Reader has your document, not read yet (12 min).');
+      expect(text()).toContain('The reading service is busy: it will try again on its own.');
+      await render(<conv.ContactWorkingIndicator key='p' contactName='HDS Reader' status='on-hold' holdCode='paused' sinceS={T} nowS={T + 720} />);
+      expect(text()).toContain('Reading is paused for now.');
+      await render(<conv.ContactWorkingIndicator key='u' contactName='HDS Reader' status='on-hold' holdCode='x-new' documentTitle='Lab report' sinceS={T} nowS={T + 720} />);
+      expect(text()).toContain('HDS Reader has “Lab report” and cannot read it right now (12 min).');
       await render(<conv.TaskStatusLine key='l' status='on-hold' contactName='HDS Reader' sinceS={T} nowS={T + 720} />);
       expect(text()).toContain('Waiting to be read · 12 min');
       expect(text()).toContain('You have nothing to do.');
