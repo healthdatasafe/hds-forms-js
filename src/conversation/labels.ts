@@ -218,6 +218,30 @@ export function isPartlyRead (c: Record<string, any>, conv: DocumentConversation
   return key != null && !notRead(c) && conv.proposedValues.some((pv) => pv.state !== 'replaced' && notRead(pv.item.content) && boxKey(pv.item.content) === key);
 }
 
+/**
+ * A box with a part not read whose mucus value has no frequency: the engine writes the same `not-read` for a frequency
+ * not read and for none written, so her app says which part may be missing (Easy-Monitor 2026-11-30; provisional,
+ * Fable, D64; until the engine names the case)
+ */
+export function isFrequencyNotRead (c: Record<string, any>, conv: DocumentConversation): boolean {
+  const key = boxKey(c);
+  if (key == null) return false;
+  return frequencyNotReadIn(conv.proposedValues.filter((pv) => pv.state !== 'replaced' && boxKey(pv.item.content) === key));
+}
+
+/** `isFrequencyNotRead` on the values of one box */
+export function frequencyNotReadIn (box: ReadonlyArray<{ item: { content: Record<string, any> } }>): boolean {
+  return box.some((pv) => notRead(pv.item.content)) && box.some((pv) => {
+    const p = pv.item.content.proposal;
+    return p?.itemKey === 'body-vulva-mucus-inspect' && p.content?.source?.annotations?.frequency == null;
+  });
+}
+
+/** The line of a box not read in full (`isPartlyRead`): its frequency not read (`isFrequencyNotRead`), else a part of it */
+export function partlyText (c: Record<string, any>, conv: DocumentConversation): string {
+  return tx(isFrequencyNotRead(c, conv) ? 'grid.noFrequency' : 'grid.partly');
+}
+
 /** How many boxes with writing were not read (a dated grid), null when none */
 export function notReadText (conv: DocumentConversation): string | null {
   const n = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && notRead(pv.item.content)).length;

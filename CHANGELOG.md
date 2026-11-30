@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-11-30
+
+### Changed
+- A box read in part whose mucus code has no frequency says "No frequency (X1, X2, X3, AD) was read in this box. Look
+  at it on your chart: if none is written and the rest matches, nothing is missing." (`grid.noFrequency`, five
+  languages) instead of "Part of this box was not read" (Easy-Monitor, chart 0003: boxes with no frequency written).
+  The engine writes the same `not-read` part for a frequency not read and for none written, so her app infers it from
+  the box (`isFrequencyNotRead`, `frequencyNotReadIn`, `partlyText` in labels), until the engine names the case. Day
+  states and counts are unchanged. `DocumentConversationCard`, `ConversationStepBubble`, `ChartReview`; `ValueLine`'s
+  `partly` takes the line to say. Design: provisional, Fable, D64.
+
 ## [0.68.0] - 2026-11-30
 
 Mater Fecunda's pt-BR re-test of the Reader on demo (0105, 2026-11-30). Design: provisional, Fable, D64.

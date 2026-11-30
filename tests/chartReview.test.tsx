@@ -259,6 +259,14 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(a.dismiss).toHaveBeenCalledWith(['a1'], 'duplicate', expect.any(Number));
   });
 
+  it('a box read in part whose code has its frequency says a part of it was not read', async () => {
+    const q1 = rowQ(1);
+    await render(review(actions(), {}, [q1, dayAnswer(q1, '2026-01-05'), mucus('f1', 1, 1, '10KL', { frequency: 'X2' }), notRead('nf', 1, 1)]));
+    await click(dayButton(0, 1));
+    expect(detail()!.textContent).toContain('Part of this box was not read');
+    expect(detail()!.textContent).not.toContain('No frequency');
+  });
+
   it('B-2026-11-27-35: a row whose last days are in her record is drawn to its last box', async () => {
     const q1 = rowQ(1);
     const items: any[] = [q1, dayAnswer(q1, '2026-01-05')];
@@ -386,7 +394,9 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(a.dismiss).toHaveBeenCalledWith(['n6'], 'skip', expect.any(Number));
 
     await click(dayButton(0, 5));
-    expect(detail()!.textContent).toContain('Part of this box was not read');
+    // its code read with no frequency: the part not read may be a frequency never written (Easy-Monitor, Fable, D64)
+    expect(detail()!.textContent).toContain('No frequency (X1, X2, X3, AD) was read in this box.');
+    expect(detail()!.textContent).not.toContain('Part of this box was not read');
     await click(button('Confirm', detail()!));
     expect(a.confirm).toHaveBeenCalledWith(['a5'], expect.any(Number));
   });
