@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.71.1] - 2026-11-30
+
+### Fixed
+- The notation picker's derived sticker row is named "Expected sticker" / "Timbre attendu" (five languages): it was
+  "Timbre" like her paper chart's own stamp, two rows she could not tell apart (B-2026-11-30-17, Easy-Monitor U-13).
+
 ## [0.71.0] - 2026-11-30
 
 ### Added

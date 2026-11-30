@@ -44,6 +44,12 @@ describe('buildNotation (Creighton, from the model)', () => {
     expect(m.writes).toEqual([MUCUS]);
   });
 
+  it('the derived sticker row is named "expected", never the name of her paper chart\'s stamp (B-2026-11-30-17)', () => {
+    const row = mucusModel().rows[0] as any;
+    expect(row.derived).toBe(true);
+    expect(row.label).toEqual({ en: 'Expected sticker', fr: 'Timbre attendu', es: 'Pegatina esperada', it: 'Bollino previsto', 'pt-BR': 'Selo esperado' });
+  });
+
   it('with bleeding: a bleeding row; the brown presence item is written though not asked', () => {
     const m = fullModel();
     expect(m.rows.map(r => r.id)).toEqual(['sticker', 'bleeding', 'number', 'letters']);
