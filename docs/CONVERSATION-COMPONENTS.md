@@ -394,6 +394,14 @@ vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her
 **Actions** (`doc.actions`, `ConversationActions`): `confirm`, `correct`, `dismiss`, `answer`, `confirmDocument`,
 `skipDocument`; each takes `shownAt` and a trailing `note`, writes through hds-lib, then reads the conversation again.
 
+**A professional's check for a person** (0.75.0, plan 128 D70): the host builds `actions` whose `confirm` and `correct`
+call hds-lib `cmcHandOver.handOverProposedValues` (each value sent to her as a `correction/entry-v1` `add`; nothing is
+written on the professional's account) and sets `handOver: { name, sent }` (`sent`: hds-lib `sentCandidates`).
+`ChartReview` then says "Send to {name}", "Keep {name}'s", "Already in {name}'s record", "Not on the chart", offers no
+"Replace with the chart's", draws what was sent, and `ManagedLine` says what is sent (`data-hand-over`). The host turns
+`autoMarkDuplicates` and `autoConfirmIdentity` off (the professional's record is not hers), answers `is-this-yours` with
+`skip`, and passes her records read through its grant as `recorded`. The components never get a connection.
+
 **What it does without a tap:**
 - It reads again when an alert arrives, after each answer, and when the app comes back to the front.
 - A contact that talks with no children yet gets them (her app creates and grants them, once per relationship and

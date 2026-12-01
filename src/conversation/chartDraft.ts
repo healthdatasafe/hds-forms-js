@@ -51,6 +51,8 @@ export interface ChartDraftOptions {
    * it gives nothing, the proposal's are (the day is still `edited`).
    */
   written?: (eventId: string) => { type: string; content?: unknown } | null | undefined;
+  /** 0.75.0 (D70): values a professional sent to her (answered `skip` on its side), drawn as values, no longer open */
+  sent?: ReadonlySet<string>;
 }
 
 export interface ConversationChartDraft {
@@ -139,7 +141,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       continue;
     }
     const p = c.proposal;
-    if (!DRAWN.has(pv.state) || p == null || typeof p.itemKey !== 'string' || typeof p.type !== 'string') continue;
+    if (!(DRAWN.has(pv.state) || (pv.state === 'skipped' && opts.sent?.has(pv.candidateId) === true)) || p == null || typeof p.itemKey !== 'string' || typeof p.type !== 'string') continue;
     const box = boxOf(pv);
     if (box == null) continue;
     const own = pv.state === 'corrected' && pv.writtenEventId != null ? opts.written?.(pv.writtenEventId) : null;

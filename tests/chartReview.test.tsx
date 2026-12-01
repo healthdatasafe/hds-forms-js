@@ -399,6 +399,31 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(onReplace).not.toHaveBeenCalled();
   });
 
+  it('[HOV-C1] D70, a professional\'s check for her: Send to {name}, Keep hers, Not on the chart, no Replace, what was sent marked', async () => {
+    const a4 = mucus('a4', 1, 4, '2');
+    const items = [...chart().filter((x: any) => x.content?.candidateId !== 'a4'), a4, answer(a4, 'skip', { candidateIds: ['a4'] }), mucus('a4x', 1, 4, '0')];
+    const h = { ...actions(), handOver: { name: 'Ana', sent: new Set(['a4']) } };
+    const onReplace = vi.fn(async () => true);
+    await render(review(h, { onReplace }, items));
+    expect(container.querySelector('[data-hand-over]')?.textContent).toBe('What you check here is sent to Ana, who saves it in one tap. Nothing is saved on your account.');
+    await click(dayButton(0, 3));
+    expect(detail()!.textContent).toContain('Read on the chart');
+    expect(button('Confirm', detail()!)).toBeNull();
+    await click(button('Send to Ana', detail()!));
+    expect(h.confirm).toHaveBeenCalledWith(['a3', 'a3b'], expect.any(Number));
+    await click(dayButton(0, 2));
+    expect(detail()!.textContent).toContain('Ana recorded this day otherwise. That record stays.');
+    expect(button('Replace with the chart’s')).toBeNull();
+    await click(button('Keep Ana’s'));
+    expect(h.dismiss).toHaveBeenCalledWith(['a2'], 'duplicate', expect.any(Number));
+    await click(dayButton(0, 1));
+    expect(button('Already in Ana’s record', detail()!)).not.toBeNull();
+    await click(dayButton(0, 4));
+    expect(detail()!.querySelector('[data-candidate="a4"] [data-hand-over-sent]')?.textContent).toBe('Sent to Ana');
+    expect(button('Not on the chart', detail()!)).not.toBeNull();
+    expect(onReplace).not.toHaveBeenCalled();
+  });
+
   it('a box not read: Enter it myself (the host\'s form) or Skip; part not read is said, and Confirm covers the part read', async () => {
     const a = actions();
     const onEnterDay = vi.fn();
