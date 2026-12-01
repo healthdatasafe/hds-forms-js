@@ -424,14 +424,14 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(onReplace).not.toHaveBeenCalled();
   });
 
-  it('a box not read: Enter it myself (the host\'s form) or Skip; part not read is said, and Confirm covers the part read', async () => {
+  it('a box not read: Enter this day (the host\'s form) or Skip; part not read is said, and Confirm covers the part read', async () => {
     const a = actions();
     const onEnterDay = vi.fn();
     await render(review(a, { onEnterDay }));
     await click(dayButton(0, 6));
     expect(detail()!.textContent).toContain('This box has writing that was not read');
     expect(button('Confirm', detail()!)).toBeNull();
-    await click(button('Enter it myself'));
+    await click(button('Enter this day'));
     expect(onEnterDay).toHaveBeenCalledWith({ date: '2026-01-10', candidateIds: ['n6'] });
     expect(a.dismiss).not.toHaveBeenCalled();
     await click(button('Skip', detail()!));
@@ -445,7 +445,7 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(a.confirm).toHaveBeenCalledWith(['a5'], expect.any(Number));
   });
 
-  it('an undated row: no confirm, its first day asked first; no Enter it myself without a day', async () => {
+  it('an undated row: no confirm, its first day asked first; no Enter this day without a day', async () => {
     const a = actions();
     await render(review(a, { onEnterDay: vi.fn() }));
     expect(container.querySelector('[data-chart-row-undated]')!.textContent).toContain('Row 2: its first day is not answered yet');
@@ -455,7 +455,7 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect((button('Not on my chart', detail()!) as HTMLButtonElement).disabled).toBe(false);
     await render(review(a, { onEnterDay: vi.fn() }, [rowQ(2), notRead('m1', 2, 1)]));
     await click(dayButton(0, 1));
-    expect(button('Enter it myself')).toBeNull();
+    expect(button('Enter this day')).toBeNull();
     expect(button('Skip', detail()!)).not.toBeNull();
   });
 
@@ -521,5 +521,88 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     const plain = item('proposed-value', { candidateId: 'c1', proposal: { itemKey: 'body-vulva-bleeding', type: 'ratio/proportion', content: 0.35, time: 1 }, status: 'clear', extraction: EXTRACTION });
     await render(review(actions(), {}, [plain]));
     expect(container.querySelector('[data-chart-review]')).toBeNull();
+  });
+
+  describe('[HOST] 0.76.0 (D80): a host following the selection on its own picture', () => {
+    const cycles = () => [...container.querySelectorAll('.hdsfc-cycle')];
+    const rerender = async (ui: React.ReactElement) => { await act(async () => { root!.render(ui); }); };
+
+    it('[HOST-1] uncontrolled: onSelect says each box the review selects (a tap, the next after an answer); the layout is unchanged', async () => {
+      const a = actions();
+      const onSelect = vi.fn();
+      await render(review(a, { onSelect }));
+      await click(dayButton(0, 3));
+      expect(onSelect).toHaveBeenLastCalledWith({
+        cycleId: expect.any(String), day: 3, date: '2026-01-07', candidateIds: ['a3', 'a3b'], notReadIds: [],
+        anchor: expect.objectContaining({ attachmentId: 'att1', page: 1, bbox: [6, 85, 2, 4] })
+      });
+      expect(cycles()[0].contains(detail())).toBe(true);
+      expect(detail()!.querySelector('[role="region"]')).not.toBeNull();
+      await click(button('Confirm', detail()!));
+      expect(onSelect.mock.calls.at(-1)![0]).toMatchObject({ day: 4, candidateIds: ['a4'] });
+      await click(dayButton(0, 6));
+      expect(onSelect.mock.calls.at(-1)![0]).toMatchObject({ day: 6, candidateIds: [], notReadIds: ['n6'] });
+    });
+
+    it('[HOST-2] controlled: the panel follows `selected` only; a tap or an answer asks the host; a host change closes an open editor', async () => {
+      const a = actions();
+      const onSelect = vi.fn();
+      await render(review(a, { onSelect, selected: null }));
+      expect(detail()).toBeNull();
+      expect(container.textContent).toContain('Tap a day on the chart to check it.');
+      await click(dayButton(0, 3));
+      const sel = onSelect.mock.calls.at(-1)![0];
+      expect(sel.day).toBe(3);
+      expect(detail()).toBeNull();
+      await rerender(review(a, { onSelect, selected: { cycleId: sel.cycleId, day: 3 } }));
+      expect(detail()!.getAttribute('data-chart-day')).toMatch(/:3$/);
+      await click(buttons(detail()!).find((b) => b.textContent === 'Change')!);
+      expect(container.querySelector('input[aria-label="the value"]')).not.toBeNull();
+      // the host's click on its picture selects box 4: the editor of box 3 does not follow
+      await rerender(review(a, { onSelect, selected: { cycleId: sel.cycleId, day: 4 } }));
+      expect(detail()!.getAttribute('data-chart-day')).toMatch(/:4$/);
+      expect(container.querySelector('input[aria-label="the value"]')).toBeNull();
+      const calls = onSelect.mock.calls.length;
+      await click(button('Confirm', detail()!));
+      expect(a.confirm).toHaveBeenCalledWith(['a4'], expect.any(Number));
+      expect(onSelect.mock.calls.length).toBe(calls + 1);
+      expect(detail()!.getAttribute('data-chart-day')).toMatch(/:4$/, 'waits for the host');
+    });
+
+    it('[HOST-3] showCrop={false}: no crop in the day\'s panel; a row check keeps its own', async () => {
+      await render(review(actions(), { showCrop: false }));
+      await click(dayButton(0, 3));
+      expect(detail()!.querySelector('[role="region"]')).toBeNull();
+      await click(container.querySelector('[data-chart-row-confirm]'));
+      expect(container.querySelector('[data-chart-row-check] [role="region"]')).not.toBeNull();
+    });
+
+    it('[HOST-4] renderDayPanel: the panel where the host puts it, never under its row', async () => {
+      const renderDayPanel = vi.fn((panel: React.ReactNode, sel: any) => <div data-host-panel={sel?.day ?? 'none'}>{panel}</div>);
+      await render(review(actions(), { renderDayPanel }));
+      expect(container.querySelector('[data-host-panel="none"]')!.textContent).toContain('Tap a day on the chart to check it.');
+      await click(dayButton(0, 3));
+      const host = container.querySelector('[data-host-panel="3"]')!;
+      expect(host.contains(detail())).toBe(true);
+      expect(cycles().some((c) => c.contains(detail()))).toBe(false);
+      expect(container.querySelectorAll('[data-chart-day]')).toHaveLength(1);
+    });
+  });
+});
+
+describe('[HOST] boxAt (0.76.0, D80): the box at a point of the host\'s picture', () => {
+  it('[HOST-5] a hit, a miss, another page or attachment; the smallest box wins; a box with no bbox is never hit', () => {
+    const q1 = rowQ(1);
+    const draft = conv.chartDraftOf(of([q1, dayAnswer(q1, '2026-01-05'), mucus('a3', 1, 3, '4'), notRead('n6', 1, 6)]));
+    const row = draft.rows[0].id;
+    expect(conv.boxAt(draft, { page: 1, x: 7, y: 86 })).toEqual({ cycleId: row, day: 3 });
+    expect(conv.boxAt(draft, { attachmentId: 'att1', page: 1, x: 13, y: 88 })).toEqual({ cycleId: row, day: 6 });
+    expect(conv.boxAt(draft, { page: 1, x: 50, y: 50 })).toBeNull();
+    expect(conv.boxAt(draft, { page: 2, x: 7, y: 86 })).toBeNull();
+    expect(conv.boxAt(draft, { attachmentId: 'att2', page: 1, x: 7, y: 86 })).toBeNull();
+    const ref = (bbox?: [number, number, number, number]) => ({ candidateIds: [], notReadIds: [], attachmentId: null, anchor: { page: 1, ...(bbox ? { bbox } : {}) } });
+    const made = { rows: [], days: new Map([['r', new Map([[1, ref([0, 0, 50, 50])], [2, ref([10, 10, 5, 5])], [3, ref()]])]]) } as any;
+    expect(conv.boxAt(made, { page: 1, x: 12, y: 12 })).toEqual({ cycleId: 'r', day: 2 });
+    expect(conv.boxAt(made, { page: 1, x: 40, y: 40 })).toEqual({ cycleId: 'r', day: 1 });
   });
 });

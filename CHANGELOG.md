@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-01
+
+### Added
+
+- **`ChartReview` for a host showing its own picture** (plan 128 D80, perki "Go, opt-in, D70 session"; Easy-Monitor),
+  all opt-in, the defaults unchanged: `selected` (a controlled `{ cycleId, day }`, `null` for none; left out, the review
+  keeps its own) and `onSelect(info)` (every selection the review makes: a tap, Previous / Next, the next box after an
+  answer, `null` when none is left; `info` holds `date`, `candidateIds`, `notReadIds` and the box's `anchor`);
+  `showCrop={false}` (no crop in the day's panel; a row check keeps its own); `renderDayPanel(panel, selection)` (the
+  ready-made panel drawn where the host returns it, never under its row). A host change of `selected` closes an open
+  editor. New pure `boxAt(draft, { attachmentId, page, x, y })`: the box at a point of the picture (the smallest wins).
+  Types `ChartSelection`, `ChartSelectionInfo`. Tests `[HOST-1]` to `[HOST-5]`.
+
+### Changed
+
+- "Enter it myself" on a box not read reads **"Enter this day"** (all locales): it serves a professional's or a
+  researcher's hand-over too (Mater Fecunda).
+
 ### Changed
 - Tests and builds run against hds-lib 2.95.0 (devDependency was 2.78.0, below the `>=2.92.0` peer range).
 - Lint toolchain on eslint 10 (B-2026-11-27-59): eslint ^10.16.0, neostandard ^0.14.1, react-hooks ^7.1.1,
