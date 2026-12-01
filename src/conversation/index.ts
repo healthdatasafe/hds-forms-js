@@ -35,7 +35,7 @@ export { suggestedRowDay } from './rowDaySuggestion';
 export { useStepChoices, STEP_CHOICES_KEY } from './useStepChoices';
 export type { StepChoices, StepChoicesStore, StepChoiceHandlers } from './useStepChoices';
 export { ValueLine, ValueReview } from './ValueParts';
-export { useConversationRun, blockText, confirmsValues, isManaged, managedNotice } from './conversationRun';
+export { useConversationRun, blockText, confirmsValues, isHandOver, isManaged, managedNotice } from './conversationRun';
 export { ManagedLine } from './ManagedLine';
 export type { ValueReviewProps } from './ValueParts';
 export { useDocumentConversations } from './useDocumentConversations';

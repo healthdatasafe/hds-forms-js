@@ -5,7 +5,7 @@ import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartDayRef, type ChartDraftEvent, type ChartRowRef } from './chartDraft';
-import { blockText, confirmsValues, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
+import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
 import { dayText, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
@@ -104,9 +104,12 @@ export function ChartReview ({
 
   const rep = registry.get(METHOD);
   if (rep == null || !canChart(rep)) return null;
+  // D70: a professional's check for a person, each value sent to her (`actions.handOver`)
+  const handOver = actions?.handOver ?? null;
+  const who = handOver?.name ?? '';
 
   const byId = new Map<string, ChartEvent>(recorded.flatMap((e) => (typeof e.id === 'string' ? [[e.id, e] as [string, ChartEvent]] : [])));
-  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null });
+  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null, ...(handOver?.sent != null ? { sent: handOver.sent } : {}) });
   if (draft.rows.length === 0) return null;
   const pvs = new Map<string, ProposedValueView>(conversation.proposedValues.map((pv) => [pv.candidateId, pv]));
   const pages = new Set(draft.rows.map((r) => (r.ref as ChartRowRef).page));
@@ -203,7 +206,8 @@ export function ChartReview ({
         sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
         can={can} actions={actions} busy={busy} refused={refused}
         correcting={correcting} setCorrecting={setCorrecting} replacing={replacing} setReplacing={setReplacing} notice={notice}
-        onEnterDay={onEnterDay} onReplace={isManaged(actions) ? undefined : onReplace}
+        onEnterDay={onEnterDay} onReplace={isManaged(actions) || isHandOver(actions) ? undefined : onReplace}
+        handOver={handOver}
         act={async (ids, fn, after) => {
           const ok = await run(ids, fn);
           if (!ok) return;
@@ -250,7 +254,9 @@ export function ChartReview ({
       return (
         <div className='mt-1'>
           <button type='button' className={btn.outline} disabled={!can} data-chart-row-confirm={c.id} onClick={() => setRowOpen(c.id)}>
-            {n === 1 ? tx('chart.rowConfirmOne', { row: name }) : tx('chart.rowConfirm', { row: name, n })}
+            {handOver != null
+              ? (n === 1 ? tx('handOver.rowSendOne', { row: name, name: who }) : tx('handOver.rowSend', { row: name, n, name: who }))
+              : (n === 1 ? tx('chart.rowConfirmOne', { row: name }) : tx('chart.rowConfirm', { row: name, n }))}
           </button>
         </div>
       );
@@ -258,7 +264,7 @@ export function ChartReview ({
     const at = shownAt(ids);
     return (
       <div ref={rowCheckRef} className={cx(card, 'mt-2 space-y-2')} data-chart-row-check={c.id}>
-        <p className='text-sm'>{tx('chart.rowCheck', { n, row: name })}</p>
+        <p className='text-sm'>{handOver != null ? tx('handOver.rowCheck', { n, row: name, name: who }) : tx('chart.rowCheck', { n, row: name })}</p>
         <AnchoredDocumentView
           source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
           anchor={ref.anchor != null ? { page: ref.anchor.page, bbox: ref.anchor.bbox } : null}
@@ -271,7 +277,9 @@ export function ChartReview ({
             type='button' className={btn.primary} disabled={!can}
             onClick={async () => { if (await run(ids, () => actions.confirm(ids, at))) setRowOpen(null); }}
           >
-            {n === 1 ? tx('chart.rowYesOne', { row: name }) : tx('chart.rowYes', { n, row: name })}
+            {handOver != null
+              ? (n === 1 ? tx('handOver.rowYesOne', { row: name, name: who }) : tx('handOver.rowYes', { n, row: name, name: who }))
+              : (n === 1 ? tx('chart.rowYesOne', { row: name }) : tx('chart.rowYes', { n, row: name }))}
           </button>
           <button type='button' className={btn.ghost} disabled={busy} onClick={() => setRowOpen(null)}>{tx('cancel')}</button>
         </div>
@@ -337,13 +345,16 @@ interface DayDetailProps {
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  /** D70: the person the values are sent to, and those already sent */
+  handOver?: { name: string; sent?: ReadonlySet<string> } | null;
 }
 
 /** The day she tapped: what was read, her answers by case, the box on her document, previous / next */
 function DayDetail ({
   cycle, day, dayRef, pvs, lang, contactName, sourceOf, loadPdfJs, pdfOptions, can, actions, busy, refused, correcting, setCorrecting,
-  replacing, setReplacing, notice, onEnterDay, onReplace, act, shownAt, hasPrevious, hasNext, onPrevious, onNext
+  replacing, setReplacing, notice, onEnterDay, onReplace, act, shownAt, hasPrevious, hasNext, onPrevious, onNext, handOver = null
 }: DayDetailProps) {
+  const who = handOver?.name ?? '';
   const read = (dayRef?.candidateIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
   const notReadPvs = (dayRef?.notReadIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
   const open = read.filter((pv) => pv.state === 'open').map((pv) => pv.candidateId);
@@ -394,20 +405,20 @@ function DayDetail ({
         )
       : (
         <div className='flex flex-wrap gap-2'>
-          <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{tx('chart.keepMine')}</button>
+          <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{handOver != null ? tx('handOver.keepHers', { name: who }) : tx('chart.keepMine')}</button>
           {onReplace != null && <button type='button' className={btn.outline} disabled={!can || !dated} onClick={() => setReplacing(replaceKey)}>{tx('chart.replace')}</button>}
         </div>
         );
   } else if (actions != null && open.length > 0 && day.relation === 'same') {
     answers = (
       <div className='flex flex-wrap gap-2'>
-        <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{tx('duplicate')}</button>
+        <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{handOver != null ? tx('handOver.alreadyHers', { name: who }) : tx('duplicate')}</button>
       </div>
     );
   } else if (actions != null && open.length > 0) {
     answers = (
       <div className='flex flex-wrap gap-2'>
-        <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(open, () => actions.confirm(open, at)); }}>{tx('confirm')}</button>
+        <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(open, () => actions.confirm(open, at)); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('confirm')}</button>
         {read.filter((pv) => pv.state === 'open' && pv.item.content.proposal != null).map((pv) => (
           <button
             key={pv.candidateId} type='button' className={btn.outline} disabled={!can || !dated}
@@ -417,7 +428,7 @@ function DayDetail ({
             {tx('chart.change')}
           </button>
         ))}
-        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { act(ids, () => actions.dismiss(ids, 'skip', at)); }}>{tx('chart.notOnChart')}</button>
+        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { act(ids, () => actions.dismiss(ids, 'skip', at)); }}>{handOver != null ? tx('handOver.notOnChart') : tx('chart.notOnChart')}</button>
       </div>
     );
   }
@@ -438,7 +449,7 @@ function DayDetail ({
     <section className={cx(card, 'space-y-3')} aria-label={title} data-chart-day={`${cycle.id}:${day.day}`}>
       <p className='text-sm font-semibold'>{title}</p>
       <div>
-        <p className={cx(small, 'font-semibold')}>{tx('chart.read')}</p>
+        <p className={cx(small, 'font-semibold')}>{handOver != null ? tx('handOver.read') : tx('chart.read')}</p>
         <ul className='mt-1 space-y-1'>
           {read.map((pv) => {
             const c = pv.item.content;
@@ -451,6 +462,7 @@ function DayDetail ({
                 {frequencyMissing(c) && <span className='block text-xs font-medium text-amber-700 dark:text-amber-400' data-no-frequency=''>{tx('grid.noFrequency')}</span>}
                 {pv.state === 'confirmed' && <span className={cx(small, 'block')}>{tx('state.confirmed')}</span>}
                 {pv.state === 'corrected' && <span className={cx(small, 'block')}>{tx('state.corrected')}</span>}
+                {pv.state === 'skipped' && handOver?.sent?.has(pv.candidateId) === true && <span className={cx(small, 'block')} data-hand-over-sent=''>{tx('handOver.sent', { name: who })}</span>}
               </li>
             );
           })}
@@ -460,9 +472,9 @@ function DayDetail ({
         </ul>
       </div>
       {state === 'incomplete' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-chart-partly=''>{tx('grid.partly')}</p>}
-      {state === 'unread' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('chart.unread')}</p>}
-      {day.relation === 'differs' && <p className='text-sm'>{tx('chart.differs')}</p>}
-      {day.relation === 'same' && <p className='text-sm'>{tx('chart.same')}</p>}
+      {state === 'unread' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.unread') : tx('chart.unread')}</p>}
+      {day.relation === 'differs' && <p className='text-sm'>{handOver != null ? tx('handOver.differs', { name: who }) : tx('chart.differs')}</p>}
+      {day.relation === 'same' && <p className='text-sm'>{handOver != null ? tx('handOver.same', { name: who }) : tx('chart.same')}</p>}
       {!dated && <p className={small}>{tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
       {answers}
       {unread}

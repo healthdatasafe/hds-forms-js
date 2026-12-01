@@ -66,6 +66,19 @@ export interface ConversationActions {
    * the chart's". Absent: her own session.
    */
   managed?: { role: string | null };
+  /**
+   * 0.75.0, plan 128 D70: a professional checks, on its own account, a document the Reader read for a person, and hands
+   * her the values (hds-lib `cmcHandOver`). `confirm` and `correct` send each value to her (`name`) as a correction she
+   * saves herself; nothing is written on the professional's account. `sent`: the candidates already sent (hds-lib
+   * `sentCandidates`). `ChartReview` then says "Send to {name}", offers no "Replace with the chart's", and marks what was
+   * sent. Absent: her own document.
+   */
+  handOver?: { name: string; sent?: ReadonlySet<string> };
+}
+
+/** Whether these actions hand values over to a person (D70) rather than writing them on this account */
+export function isHandOver (actions: ConversationActions | null | undefined): boolean {
+  return actions?.handOver != null;
 }
 
 /** Whether the host lets these actions confirm or correct values (not in a managed session) */
@@ -82,8 +95,9 @@ export function isManaged (actions: ConversationActions | null | undefined): boo
  * The line a managed session shows above the values (null in her own session): with a declared role, what confirming
  * does; without, why she alone confirms. `roleLabel` names the role as the reader reads it.
  */
-export function managedNotice (actions: ConversationActions | null | undefined, roleLabel?: (role: string) => string): { text: string; confirms: boolean } | null {
+export function managedNotice (actions: ConversationActions | null | undefined, roleLabel?: (role: string) => string): { text: string; confirms: boolean; handOver?: true } | null {
   if (actions == null) return null;
+  if (actions.handOver != null) return { text: tx('handOver.line', { name: actions.handOver.name }), confirms: true, handOver: true };
   if (!confirmsValues(actions)) return { text: tx('managedSession'), confirms: false };
   const role = actions.managed?.role;
   if (role == null) return null;

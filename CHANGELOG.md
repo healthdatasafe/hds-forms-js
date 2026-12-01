@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-01
+
+### Added
+- **A professional's check for a person** (plan 128 D70, the partner demonstrator): `ConversationActions.handOver`
+  (`{ name, sent? }`, `isHandOver`). `ChartReview` says "Send to {name}" for Confirm, "Send {row} to {name} at once",
+  "Keep {name}'s", "Already in {name}'s record", "Not on the chart", offers no "Replace with the chart's", and draws the
+  values already sent (`chartDraftOf` option `sent`). `ManagedLine` shows what is sent and that nothing is saved on the
+  professional's account (`data-hand-over`). Fifteen `handOver.*` texts in five languages. `[HOV-C1]`.
+
 ## [0.74.0] - 2026-11-30
 
 ### Added
