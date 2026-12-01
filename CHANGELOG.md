@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Tests and builds run against hds-lib 2.95.0 (devDependency was 2.78.0, below the `>=2.92.0` peer range).
 - Lint toolchain on eslint 10 (B-2026-11-27-59): eslint ^10.16.0, neostandard ^0.14.1, react-hooks ^7.1.1,
   react-refresh ^0.5.8, typescript-eslint ^8.74.0. The React Compiler rules react-hooks 7 adds (`refs`,
   `set-state-in-effect`, `globals`, `immutability`, `purity`) are off to keep the previous rule set. devDependencies
