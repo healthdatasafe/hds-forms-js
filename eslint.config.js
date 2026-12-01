@@ -20,6 +20,14 @@ export default [
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // React Compiler rules new in react-hooks 7 (eslint 10 move, B-2026-11-27-59): off to keep the
+      // react-hooks 5 rule set. They flag real places (refs 30, set-state-in-effect 6, globals 3,
+      // immutability 2, purity 1 on 2026-12-01); fixing them changes behaviour, so it is its own task.
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/purity': 'off',
+      'react-hooks/globals': 'off',
+      'react-hooks/immutability': 'off',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['warn', {
         argsIgnorePattern: '^_',
