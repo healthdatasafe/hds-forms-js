@@ -62,6 +62,34 @@ export interface ConversationChartDraft {
   days: Map<string, Map<number, ChartDayRef>>;
 }
 
+/** A box of the draft: its row (`gridRowKey`, the chart's cycle id) and its day (box number, `grid.column`). 0.76.0 (D80) */
+export interface ChartSelection {
+  cycleId: string;
+  day: number;
+}
+
+/**
+ * The box at a point of the host's own picture (0.76.0, D80, pure): `x`, `y` in the anchor's `bbox` units (percent of the
+ * page as displayed, origin top left), on `page` of `attachmentId` (any attachment when left out). The smallest box that
+ * holds the point wins; a box with no `bbox` is never hit. Null when none. Build `draft` with the same `sent` as the
+ * review (`chartDraftOf(conversation, { sent })`).
+ */
+export function boxAt (draft: ConversationChartDraft, at: { attachmentId?: string | null; page: number; x: number; y: number }): ChartSelection | null {
+  let best: { sel: ChartSelection; area: number } | null = null;
+  for (const [cycleId, byDay] of draft.days) {
+    for (const [day, ref] of byDay) {
+      const a = ref.anchor;
+      if (a?.bbox == null || a.page !== at.page) continue;
+      if (at.attachmentId != null && (a.attachmentId ?? ref.attachmentId) !== at.attachmentId) continue;
+      const [x, y, w, h] = a.bbox;
+      if (at.x < x || at.x > x + w || at.y < y || at.y > y + h) continue;
+      const area = w * h;
+      if (best == null || area < best.area) best = { sel: { cycleId, day }, area };
+    }
+  }
+  return best?.sel ?? null;
+}
+
 function modelStreamOf (itemKey: string): string | null {
   try {
     return getHDSModel().itemsDefs.forKey(itemKey, false)?.data.streamId ?? null;

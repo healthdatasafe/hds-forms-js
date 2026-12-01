@@ -4,7 +4,7 @@ import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-femi
 import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { chartDraftOf, type ChartDayRef, type ChartDraftEvent, type ChartRowRef } from './chartDraft';
+import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent, type ChartRowRef, type ChartSelection } from './chartDraft';
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
@@ -38,7 +38,7 @@ export interface ChartReviewProps {
   /** The contact's name, in a refusal that names it */
   contactName?: string;
   /**
-   * "Enter it myself" on a box not read, in a dated row: the host opens her own entry form for that day, then answers
+   * "Enter this day" on a box not read, in a dated row: the host opens her own entry form for that day, then answers
    * `skip` on `candidateIds` once she saved (decided 2026-11-26: no provenance is claimed for what she types)
    */
   onEnterDay?: (day: { date: string; candidateIds: string[] }) => void;
@@ -50,9 +50,40 @@ export interface ChartReviewProps {
   /** The stream of an item, for the chart (default: the item's stream in the model) */
   streamOf?: (itemKey: string) => string | null | undefined;
   className?: string;
+  /**
+   * 0.76.0 (D80): the selected box, controlled by the host (`null`: none). Left out, the review keeps its own selection
+   * (as before). Controlled, the review changes nothing itself: it calls `onSelect` and waits for the prop.
+   */
+  selected?: ChartSelection | null;
+  /**
+   * 0.76.0 (D80): every selection the review makes (a tap on the chart, Previous / Next, the move to the next box after an
+   * answer, `null` when none is left), with the box's day and where it is on the document. Never called for a change of
+   * `selected` by the host.
+   */
+  onSelect?: (selection: ChartSelectionInfo | null) => void;
+  /** 0.76.0 (D80): false draws no crop of the document in the day's panel (a host showing its own picture). Default true */
+  showCrop?: boolean;
+  /**
+   * 0.76.0 (D80): where the day's panel goes. Given the ready-made panel (or the "pick a day" line) and the selection, its
+   * return is drawn once, after the chart, and the panel is no longer drawn under its row; return a portal to place it
+   * elsewhere.
+   */
+  renderDayPanel?: (panel: ReactNode, selection: ChartSelectionInfo | null) => ReactNode;
 }
 
-type Selected = { cycleId: string; day: number };
+/** A selected box and what a host needs to follow it (0.76.0, D80) */
+export interface ChartSelectionInfo extends ChartSelection {
+  /** The box's day, `YYYY-MM-DD`; null in a row whose first day is not answered */
+  date: string | null;
+  /** Its values read (open, confirmed or corrected) */
+  candidateIds: string[];
+  /** Its parts not read, not answered yet */
+  notReadIds: string[];
+  /** Where the box is on the document (`page`, `bbox` in percent: x, y, width, height, origin top left) */
+  anchor: ChartAnchor | null;
+}
+
+type Selected = ChartSelection;
 
 const MEANWHILE = new Set(['changed-since-shown', 'answered', 'replaced', 'unknown-candidate']);
 const CONFIRMABLE = new Set(['clear', 'check']);
@@ -77,15 +108,18 @@ function refusalText (reason: string, contactName: string | undefined): string {
  * A chart read from paper (a dated grid of a charting method), checked day by day: the chart with her own records beside
  * it (hds-feminine-cycle-ui `CycleChart`), under the row of the day she taps that day's box on her document and what was read, and
  * her answers: Confirm, Change, Not on my chart; on a day she recorded otherwise, Keep mine or Replace (asked twice); on a
- * box not read, Enter it myself or Skip. A dated row can be confirmed at once, after its crop is shown, for its days read
+ * box not read, Enter this day or Skip. A dated row can be confirmed at once, after its crop is shown, for its days read
  * in full that she did not record. Nothing is written without her tap; a value refused is said on its day. Needs the
  * chart's stylesheet: the host imports `hds-feminine-cycle-ui/cycle-chart.css`.
  */
 export function ChartReview ({
   conversation, actions, recorded = [], dayOf, today, sourceOf, loadPdfJs, pdfOptions, columns = 7, lang, contactName,
-  onEnterDay, onReplace, streamOf, className
+  onEnterDay, onReplace, streamOf, className, selected: selectedProp, onSelect, showCrop = true, renderDayPanel
 }: ChartReviewProps) {
-  const [selected, setSelected] = useState<Selected | null>(null);
+  const [ownSelected, setOwnSelected] = useState<Selected | null>(null);
+  // 0.76.0 (D80): controlled by the host when it passes `selected` (null included)
+  const controlled = selectedProp !== undefined;
+  const selected: Selected | null = controlled ? selectedProp : ownSelected;
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [rowOpen, setRowOpen] = useState<string | null>(null);
@@ -95,6 +129,13 @@ export function ChartReview ({
     if (rowOpen != null) rowCheckRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [rowOpen]);
   const [notice, setNotice] = useState<string | null>(null);
+  // another box (the host's click on its picture too): no editor, ask or notice left open from the one before
+  const selectedKey = selected != null ? `${selected.cycleId}:${selected.day}` : '';
+  useEffect(() => {
+    setCorrecting(null);
+    setReplacing(null);
+    setNotice(null);
+  }, [selectedKey]);
   const [refused, setRefused] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -148,11 +189,19 @@ export function ChartReview ({
   const stillOpen = (id: string): boolean => pvs.get(id)?.state === 'open';
   const refusedIds = Object.keys(refused).filter(stillOpen);
 
+  /** What a host needs of a selected box (0.76.0, D80) */
+  const infoOf = (sel: Selected | null, m: CycleChartModel<ChartDraftEvent | ChartEvent> | null): ChartSelectionInfo | null => {
+    if (sel == null || m == null) return null;
+    const d = m.cycles.find((c) => c.id === sel.cycleId)?.days.find((x) => x.day === sel.day) ?? null;
+    const ref = d != null ? refOf(d) : null;
+    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], anchor: ref?.anchor ?? null };
+  };
   const select = (sel: Selected | null): void => {
-    setSelected(sel);
+    if (!controlled) setOwnSelected(sel);
     setCorrecting(null);
     setReplacing(null);
     setNotice(null);
+    onSelect?.(infoOf(sel, modelRef.current));
   };
   const goNext = (): void => {
     const m = modelRef.current;
@@ -207,7 +256,7 @@ export function ChartReview ({
         can={can} actions={actions} busy={busy} refused={refused}
         correcting={correcting} setCorrecting={setCorrecting} replacing={replacing} setReplacing={setReplacing} notice={notice}
         onEnterDay={onEnterDay} onReplace={isManaged(actions) || isHandOver(actions) ? undefined : onReplace}
-        handOver={handOver}
+        handOver={handOver} showCrop={showCrop}
         act={async (ids, fn, after) => {
           const ok = await run(ids, fn);
           if (!ok) return;
@@ -227,7 +276,8 @@ export function ChartReview ({
   // the day's detail sits under its own row, above the next row and the legend: on a phone no scroll to reach it
   const rowNote = (c: ChartCycle<any>): ReactNode => {
     const confirm = rowConfirm(c);
-    const here = cycle != null && day != null && c.id === cycle.id ? detail : null;
+    // with renderDayPanel (0.76.0, D80) the host places the panel: never under its row
+    const here = renderDayPanel == null && cycle != null && day != null && c.id === cycle.id ? detail : null;
     if (confirm == null && here == null) return null;
     return <>{confirm}{here != null && <div className='mt-2'>{here}</div>}</>;
   };
@@ -312,7 +362,9 @@ export function ChartReview ({
         rowNote={rowNote}
         renderDay={renderDay}
       />
-      {(cycle == null || day == null) && detail}
+      {renderDayPanel != null
+        ? renderDayPanel(detail, cycle != null && day != null ? infoOf(selected, model) : null)
+        : (cycle == null || day == null) && detail}
     </div>
   );
 }
@@ -347,12 +399,15 @@ interface DayDetailProps {
   onNext: () => void;
   /** D70: the person the values are sent to, and those already sent */
   handOver?: { name: string; sent?: ReadonlySet<string> } | null;
+  /** 0.76.0 (D80): false draws no crop of the box */
+  showCrop?: boolean;
 }
 
 /** The day she tapped: what was read, her answers by case, the box on her document, previous / next */
 function DayDetail ({
   cycle, day, dayRef, pvs, lang, contactName, sourceOf, loadPdfJs, pdfOptions, can, actions, busy, refused, correcting, setCorrecting,
-  replacing, setReplacing, notice, onEnterDay, onReplace, act, shownAt, hasPrevious, hasNext, onPrevious, onNext, handOver = null
+  replacing, setReplacing, notice, onEnterDay, onReplace, act, shownAt, hasPrevious, hasNext, onPrevious, onNext, handOver = null,
+  showCrop = true
 }: DayDetailProps) {
   const who = handOver?.name ?? '';
   const read = (dayRef?.candidateIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
@@ -481,13 +536,15 @@ function DayDetail ({
       {answers == null && unread == null && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
-      <AnchoredDocumentView
-        source={sourceOf(dayRef?.attachmentId ?? undefined)}
-        anchor={dayRef?.anchor != null ? { page: dayRef.anchor.page, bbox: dayRef.anchor.bbox } : null}
-        label={label}
-        loadPdfJs={loadPdfJs}
-        pdfOptions={pdfOptions}
-      />
+      {showCrop && (
+        <AnchoredDocumentView
+          source={sourceOf(dayRef?.attachmentId ?? undefined)}
+          anchor={dayRef?.anchor != null ? { page: dayRef.anchor.page, bbox: dayRef.anchor.bbox } : null}
+          label={label}
+          loadPdfJs={loadPdfJs}
+          pdfOptions={pdfOptions}
+        />
+      )}
       <div className='flex flex-wrap gap-2'>
         <button type='button' className={btn.ghost} disabled={!hasPrevious} onClick={onPrevious}>{tx('chart.previous')}</button>
         <button type='button' className={btn.ghost} disabled={!hasNext} onClick={onNext}>{tx('chart.next')}</button>
