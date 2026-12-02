@@ -1,3 +1,6 @@
+/* eslint-disable react-hooks/immutability -- the editing model below: this component edits the Questionnaire
+   instance it is given in place and re-renders by its version counter, the parent told by onDirty. The instance is
+   the document being edited, not React state (B-2026-12-01-4). */
 /**
  * Plan 71 Phase D — Questionnaire builder UI.
  *

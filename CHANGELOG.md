@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Lint: the React Compiler rule `immutability` is back on (B-2026-12-01-4). `QuestionnaireBuilder` edits the
+  Questionnaire it is given in place by design; the file says so and is exempt. No code change.
+
 ## [0.80.1] - 2026-12-02
 
 Needs hds-lib ≥ 2.104.0 (unchanged) and data-model ≥ 4.66.0 (plan 128 C-9).
