@@ -842,6 +842,20 @@ describe('[C5b] 0.78.0: her day of an answered row changed in the row, while not
     expect(container.querySelector('[data-chart-row-change]')).toBeNull();
   });
 
+  it('[C5b-4] 0.78.1: a conversation without her answer items (a session draft, a list without her sent child): offered on a dated row, its day from its values', async () => {
+    const { q1, items } = rows12();
+    const noAnswers = items.filter((i: any) => i.kind !== 'answer');
+    const [r1] = rowIds(noAnswers);
+    const a = actions();
+    await render(show(noAnswers, a));
+    expect(changeOf(r1)).not.toBeNull();
+    await click(changeOf(r1));
+    expect(form()!.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2026-01-05');
+    await setInput(form()!.querySelector<HTMLInputElement>('input')!, '2025-12-01');
+    await click(button('Save', form()!));
+    expect(a.answer).toHaveBeenCalledWith(q1.id, { action: 'confirm', time: Date.parse('2025-12-01T12:00:00Z') / 1000, timePrecision: 'day' }, expect.any(Number));
+  });
+
   it('[C5b-3] a row whose day no longer follows the row above: the day it would now take, offered, never sent without her tap', async () => {
     const [q1, q2, q3] = [rowQ(1), rowQ(2), rowQ(3)];
     // row 2 read on 7 to 8 January; she changed its day to 10 January (the contact has not placed it again yet); row 3 answered 9 January
