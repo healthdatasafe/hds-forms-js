@@ -31,7 +31,7 @@ the item's kind and code, never on an app code.
 | 0.78.0 | ≥ 2.101.0 (≥ 2.102.0 for the day a changed row would now take) | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.78.1 | ≥ 2.102.0 | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
-| 0.80.0 | ≥ 2.104.0 (`progressOf`, `rowMismatchesOf`) | ≥ 4.66.0 (`monthly-limit` 4.67.0, `progress`, `printedDate` and the mismatches 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.80.0 to 0.80.1 | ≥ 2.104.0 (`progressOf`, `rowMismatchesOf`) | ≥ 4.66.0 (`monthly-limit` 4.67.0, `progress`, `printedDate` and the mismatches 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -352,12 +352,14 @@ document, {label}", the page a `role=img`, loading and errors a `role=status`. A
 
 ```tsx
 {cards.filter(c => workState(c.status, nowS) !== 'idle').map(c =>
-  <ContactWorkingIndicator key={c.key} contactName='HDS Reader' status={c.status?.hds?.status} documentTitle={c.title} sinceS={c.status?.time} />)}
+  <ContactWorkingIndicator key={c.key} contactName='HDS Reader' status={c.status?.hds?.status} progress={c.status?.hds?.progress} documentTitle={c.title} sinceS={c.status?.time} />)}
 ```
 
 The contact at work on a document, at the end of the thread: three moving dots, "… received “X” and is starting on it…", "… is
 reading “X”…", "… is working…" (an unknown status), and the time since `sinceS`, the latest `task-status`'s `time`. With
-`status='sent'` and the time of her share: "Sent “X” to …", before the contact's first status.
+`status='sent'` and the time of her share: "Sent “X” to …", before the contact's first status. 0.80.1: `progress?` (the
+same alert's `hds.progress`, data-model 4.69.0, read with hds-lib `progressOf`) adds "· 3 of 12 rows read" or "· 12 rows
+found" while it reads; an unknown step, no `progress`, or past its time says nothing more.
 
 Past its time, it stops saying the contact works. Her app knows only the last status and its age, never whether the
 contact runs: it must not say it stopped, nor promise what the contact will do.

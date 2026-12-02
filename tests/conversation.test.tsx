@@ -1116,6 +1116,34 @@ describe('[F80] 0.80.0: monthly-limit, a reading\'s progress, a written date tha
     expect(container.querySelector('[data-reading-progress="grid-found"]')!.textContent).toBe(' · 12 rows found');
   });
 
+  it('[F80-9] the "is reading…" bubble says the progress too (0.80.1); nothing without it, past its time, or for another status', async () => {
+    await render(<conv.ContactWorkingIndicator contactName='HDS Reader' status='reading' documentTitle='Lab report' progress={{ step: 'rows-read', done: 3, total: 12 }} />);
+    expect(container.querySelector('[role="status"]')!.textContent).toBe('HDS Reader is reading “Lab report”… · 3 of 12 rows read');
+    expect(container.querySelector('[data-reading-progress="rows-read"]')).not.toBeNull();
+    act(() => root?.unmount());
+    await render(<conv.ContactWorkingIndicator contactName='HDS Reader' status='reading' progress={{ step: 'grid-found', total: 1 }} sinceS={1000} nowS={1065} />);
+    expect(container.querySelector('[data-reading-progress="grid-found"]')!.textContent).toBe(' · 1 row found');
+    act(() => root?.unmount());
+    // progressOf: with `reading` only; an unknown step or a count that is none says nothing more; past its time, no progress
+    const none = [
+      ['received', { step: 'rows-read', done: 3, total: 12 }, undefined],
+      ['reading', { step: 'x-acme-pages', done: 1, total: 2 }, undefined],
+      ['reading', { step: 'rows-read', done: -1, total: 12 }, undefined],
+      ['reading', null, undefined],
+      ['reading', { step: 'rows-read', done: 3, total: 12 }, 1000 + 15 * 60]
+    ] as const;
+    for (const [status, progress, nowS] of none) {
+      await render(<conv.ContactWorkingIndicator contactName='HDS Reader' status={status} progress={progress} {...(nowS != null ? { sinceS: 1000, nowS } : {})} />);
+      expect(container.querySelector('[data-reading-progress]'), status + ' ' + JSON.stringify(progress)).toBeNull();
+      act(() => root?.unmount());
+    }
+    lang = 'fr';
+    await render(<conv.ContactWorkingIndicator contactName='Lecteur HDS' status='reading' documentTitle='Bilan' progress={{ step: 'rows-read', done: 3, total: 12 }} />);
+    expect(container.querySelector('[data-reading-progress]')!.textContent).toBe(' · 3 sur 12 lignes lues');
+    act(() => root?.unmount());
+    lang = 'en';
+  });
+
   it('[F80-4] monthly-limit: the contact has it, not read yet, and why; no date promised', async () => {
     await render(<conv.ContactWorkingIndicator contactName='HDS Reader' status='on-hold' holdCode='monthly-limit' documentTitle='Lab report' sinceS={1000} nowS={1720} locale='en-US' />);
     expect(container.textContent).toMatch(/HDS Reader has “Lab report”, not read yet \(12\smin\)\./);
