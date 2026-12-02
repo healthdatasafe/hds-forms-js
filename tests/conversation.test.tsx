@@ -1048,3 +1048,127 @@ describe('[CONV-UI] data-model 4.49.0: which-page-date, a document dated per pag
     }
   });
 });
+
+describe('[F80] 0.80.0: monthly-limit, a reading\'s progress, a written date that disagrees (data-model 4.67.0, 4.69.0)', () => {
+  const LOCALES = ['en', 'fr', 'es', 'it', 'pt-BR'];
+  const KEYS: Record<string, string[]> = {
+    'hold.monthly-limit': [],
+    'status.reading.grid-found': ['{total}'],
+    'status.reading.grid-foundOne': [],
+    'status.reading.rows-read': ['{done}', '{total}'],
+    'status.reading.rows-readOne': ['{done}'],
+    'grid.mismatch': ['{printed}', '{day}'],
+    'row-date.mismatch': ['{column}', '{printed}', '{day}'],
+    'row-date.printed': ['{printed}']
+  };
+  const grid = (row: number, column: number) => ({ grid: { row, column }, anchor: { eventId: DOC, page: 1, bbox: [column * 2, 80, 2, 4] } });
+  const MARCH_12 = { dayOfMonth: 12, month: 3 };
+
+  it('[F80-1] each text exists in every language, with its placeholders and no other; none promises a date', () => {
+    for (const [key, vars] of Object.entries(KEYS)) {
+      for (const l of LOCALES) {
+        const t: string = (CONVERSATION_TEXTS as any)[key][l];
+        expect(t, key + ' ' + l).toBeTruthy();
+        expect((t.match(/\{[a-z]+\}/gi) ?? []).sort(), key + ' ' + l).toEqual([...vars].sort());
+      }
+    }
+    for (const l of LOCALES) expect((CONVERSATION_TEXTS as any)['hold.monthly-limit'][l], l).not.toMatch(/\d|tomorrow|demain|mañana|domani|amanhã/i);
+  });
+
+  it('[F80-2] a reading\'s progress in every language: an unknown step, a wrong count or another status says nothing', () => {
+    for (const l of LOCALES) {
+      lang = l as any;
+      expect(conv.readingProgressText({ step: 'grid-found', total: 12 }), l).toContain('12');
+      expect(conv.readingProgressText({ step: 'grid-found', total: 1 }), l).toBe((CONVERSATION_TEXTS as any)['status.reading.grid-foundOne'][l]);
+      const read = conv.readingProgressText({ step: 'rows-read', done: 3, total: 12 })!;
+      expect(read, l).toMatch(/3.*12/);
+      expect(conv.readingProgressText({ step: 'rows-read', done: 0, total: 1 }), l).toBe((CONVERSATION_TEXTS as any)['status.reading.rows-readOne'][l].replace('{done}', '0'));
+    }
+    lang = 'en';
+    expect(conv.readingProgressText({ step: 'rows-read', done: 3, total: 12 })).toBe('3 of 12 rows read');
+    expect(conv.readingProgressText({ step: 'grid-found', total: 12 })).toBe('12 rows found');
+    for (const p of [null, { step: 'x-acme-pages', done: 1, total: 2 }, { step: 'grid-found' }, { step: 'rows-read', total: 3 }, { step: 'rows-read', done: 4, total: 3 }]) {
+      expect(conv.readingProgressText(p as any), JSON.stringify(p)).toBeNull();
+    }
+  });
+
+  it('[F80-3] TaskStatusLine says the progress of a reading, read with progressOf; the card passes its alert\'s', async () => {
+    await render(<conv.TaskStatusLine status='reading' progress={{ step: 'rows-read', done: 3, total: 12 }} contactName='HDS Reader' />);
+    expect(container.textContent).toBe('Being read · 3 of 12 rows read');
+    expect(container.querySelector('[data-reading-progress="rows-read"]')).not.toBeNull();
+    act(() => root?.unmount());
+    await render(<conv.TaskStatusLine status='reading' progress={{ step: 'grid-found', total: 1 }} contactName='HDS Reader' />);
+    expect(container.textContent).toBe('Being read · 1 row found');
+    act(() => root?.unmount());
+    // progressOf: with `reading` only; an unknown step reads as the plain reading (R8); a count that is none is dropped
+    for (const [status, progress] of [['awaiting-answers', { step: 'rows-read', done: 3, total: 12 }], ['reading', { step: 'x-acme-pages', done: 1, total: 2 }], ['reading', { step: 'rows-read', done: -1, total: 12 }]] as const) {
+      await render(<conv.TaskStatusLine status={status} progress={progress} contactName='HDS Reader' />);
+      expect(container.querySelector('[data-reading-progress]'), status + ' ' + progress.step).toBeNull();
+      act(() => root?.unmount());
+    }
+    lang = 'fr';
+    await render(<conv.TaskStatusLine status='reading' progress={{ step: 'rows-read', done: 3, total: 12 }} contactName='Lecteur HDS' />);
+    expect(container.textContent).toBe('En cours de lecture · 3 sur 12 lignes lues');
+    act(() => root?.unmount());
+    lang = 'en';
+    const alert = { ...statusAlert('reading'), hds: { ...statusAlert('reading').hds, progress: { step: 'grid-found', total: 12 } } };
+    await render(card(of([]), actions(), { status: alert }));
+    expect(container.querySelector('[data-reading-progress="grid-found"]')!.textContent).toBe(' · 12 rows found');
+  });
+
+  it('[F80-4] monthly-limit: the contact has it, not read yet, and why; no date promised', async () => {
+    await render(<conv.ContactWorkingIndicator contactName='HDS Reader' status='on-hold' holdCode='monthly-limit' documentTitle='Lab report' sinceS={1000} nowS={1720} locale='en-US' />);
+    expect(container.textContent).toMatch(/HDS Reader has “Lab report”, not read yet \(12\smin\)\./);
+    expect(container.querySelector('[data-hold-code="monthly-limit"]')!.textContent).toBe('This month’s reading allowance is used up: it will be read once it renews, next month.');
+    expect(container.textContent).not.toMatch(/cannot read|tomorrow/);
+  });
+
+  it('[F80-5] printedDateText: a day and a month, never a year; null when not a whole day and month', () => {
+    expect(conv.printedDateText(MARCH_12, 'en-GB')).toBe('12 March');
+    expect(conv.printedDateText({ dayOfMonth: 29, month: 2 }, 'en-GB')).toBe('29 February');
+    expect(conv.printedDateText(MARCH_12, 'fr-CH')).toBe('12 mars');
+    expect(conv.printedDateText(MARCH_12, 'en-GB')).not.toMatch(/2000/);
+    for (const bad of [null, {}, { dayOfMonth: 31, month: 4 }, { dayOfMonth: 0, month: 3 }, { dayOfMonth: 12, month: 13 }, { dayOfMonth: '12', month: 3 }]) {
+      expect(conv.printedDateText(bad as any, 'en-GB'), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('[F80-6] a which-row-date shows the day and month written in its box, never a year', async () => {
+    const q = question('which-row-date', { context: { ...grid(2, 4), printedDate: MARCH_12 } });
+    await render(card(of([q]), actions(), { locale: 'en-GB' }));
+    expect(container.querySelector('[data-row-printed-date]')!.textContent).toBe('Written in the marked box: 12 March.');
+    expect(container.querySelector('[data-row-mismatches]')).toBeNull();
+  });
+
+  it('[F80-7] handed back: the boxes whose written date disagrees (rowMismatchesOf), only while the voided answer is her latest', async () => {
+    const mismatches = [{ column: 4, printedDate: MARCH_12, day: '2026-03-05' }, { column: 6, printedDate: { dayOfMonth: 14, month: 3 }, day: '2026-03-07' }];
+    const q = question('which-row-date', { context: { ...grid(2, 1), mismatches } });
+    q.modified = 300;
+    const voided = answer(q, 'confirm', { time: Date.parse('2026-03-02T12:00:00Z') / 1000, timePrecision: 'day' }, 200);
+    const c = of([q, voided]);
+    expect(cmcConversation.rowMismatchesOf(c, q.id)).toHaveLength(2);
+    await render(<conv.QuestionCard question={c.questions[0]} conversation={c} contactName='HDS Reader' onAnswer={vi.fn()} locale='en-GB' />);
+    expect(container.querySelector('[data-row-mismatch="4"]')!.textContent).toBe('Box 4: the date written says 12 March, but with the day given it falls on 5 March 2026.');
+    expect(container.querySelector('[data-row-mismatch="6"]')!.textContent).toContain('14 March');
+    act(() => root?.unmount());
+    // a later answer: stale, never shown
+    const later = of([q, voided, answer(q, 'confirm', { time: Date.parse('2026-03-05T12:00:00Z') / 1000, timePrecision: 'day' }, 400)]);
+    await render(<conv.QuestionCard question={later.questions[0]} conversation={later} contactName='HDS Reader' onAnswer={vi.fn()} locale='en-GB' />);
+    expect(container.querySelector('[data-row-mismatches]')).toBeNull();
+  });
+
+  it('[F80-8] a kept row\'s not-read box whose written date disagrees says both, in every language', async () => {
+    const v = pv('n1', { ...grid(2, 5), status: 'unmapped', reason: 'not-read', printed: { label: '5' }, mismatch: { printedDate: MARCH_12, day: '2026-03-09' } });
+    delete v.content.proposal;
+    for (const l of LOCALES) {
+      lang = l as any;
+      const t = conv.boxMismatchText(v.content, 'en-GB')!;
+      expect(t, l).toContain('12 March');
+      expect(t, l).toContain('9 March 2026');
+    }
+    lang = 'en';
+    expect(conv.boxMismatchText({ mismatch: { printedDate: MARCH_12 } })).toBeNull();
+    await render(card(of([v]), actions(), { locale: 'en-GB' }));
+    expect(container.querySelector('[data-box-mismatch]')!.textContent).toBe('The date written says 12 March, but the day is 9 March 2026.');
+  });
+});

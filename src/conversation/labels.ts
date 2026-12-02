@@ -188,6 +188,54 @@ export function dayText (day: string, locale?: string): string {
 }
 
 /**
+ * A date written in a box, a day and a month and never a year (data-model 4.69.0 `printedDate`, D65: no year inferred),
+ * as the host's locale writes them ("12 March"); null when it is not a whole day and month
+ */
+export function printedDateText (printed: { dayOfMonth?: unknown; month?: unknown } | null | undefined, locale?: string): string | null {
+  const d = printed?.dayOfMonth;
+  const m = printed?.month;
+  if (!Number.isInteger(d) || !Number.isInteger(m) || (m as number) < 1 || (m as number) > 12 || (d as number) < 1 || (d as number) > 31) return null;
+  // a leap year, only to write the 29th of February; never shown
+  const date = new Date(Date.UTC(2000, (m as number) - 1, d as number));
+  if (date.getUTCMonth() !== (m as number) - 1) return null;
+  try {
+    return date.toLocaleDateString(locale, { month: 'long', day: 'numeric', timeZone: 'UTC' });
+  } catch {
+    return `${d as number}/${m as number}`;
+  }
+}
+
+/**
+ * A kept row's `not-read` box whose written date is not the day the row gives it (data-model 4.69.0 `mismatch`
+ * `{ printedDate, day }`): "The date written says 12 March, but the day is 5 March 2026."; null without one
+ */
+export function boxMismatchText (c: Record<string, any> | null | undefined, locale?: string): string | null {
+  const m = c?.mismatch;
+  const printed = printedDateText(m?.printedDate, locale);
+  if (printed == null || typeof m.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(m.day)) return null;
+  return tx('grid.mismatch', { printed, day: dayText(m.day, locale) });
+}
+
+/** A handed-back `which-row-date`'s mismatch (hds-lib `rowMismatchesOf`): "Box 14: the date written says 12 March, …"; null when malformed */
+export function rowMismatchText (m: { column?: unknown; printedDate?: unknown; day?: unknown } | null | undefined, locale?: string): string | null {
+  const printed = printedDateText(m?.printedDate as { dayOfMonth?: unknown; month?: unknown } | undefined, locale);
+  if (printed == null || m?.column == null || typeof m.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(m.day)) return null;
+  return tx('row-date.mismatch', { column: String(m.column), printed, day: dayText(m.day, locale) });
+}
+
+/**
+ * A reading's progress (data-model 4.69.0 `task-status.progress`, as hds-lib `progressOf` reads it): "12 rows found",
+ * "3 of 12 rows read"; null for a step this version does not know (R8: the plain `reading`) or without its counts
+ */
+export function readingProgressText (progress: { step?: string; done?: number; total?: number } | null | undefined): string | null {
+  if (progress == null) return null;
+  const { step, done, total } = progress;
+  if (step === 'grid-found' && total != null && total > 0) return total === 1 ? tx('status.reading.grid-foundOne') : tx('status.reading.grid-found', { total });
+  if (step === 'rows-read' && done != null && total != null && total > 0 && done <= total) return total === 1 ? tx('status.reading.rows-readOne', { done }) : tx('status.reading.rows-read', { done, total });
+  return null;
+}
+
+/**
  * A proposed line as she finds it on her document: as printed, or the box of a dated grid (4.36.0) and what is written in it
  * ("Row 3, box 14: 10KL x2"; its printed label is the column number alone)
  */

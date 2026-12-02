@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConversationAlert, DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
+import { boxMismatchText, gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
 import { QuestionCard, type QuestionAnswer } from './QuestionCard';
 import { suggestedRowDay } from './rowDaySuggestion';
 import { conversationProgress } from './nextStep';
@@ -123,7 +123,7 @@ export function DocumentConversationCard ({
           <h3 className='break-words text-base font-semibold'>
             {onOpenDocument != null ? <button type='button' className='text-left underline-offset-2 hover:underline' onClick={onOpenDocument}>{title}</button> : title}
           </h3>
-          <TaskStatusLine status={workStatus ?? null} errorCode={status?.hds?.errorCode} counts={counts} contactName={contactName} viewer={viewer} personName={personName} sinceS={status?.time ?? sentAt} locale={locale} />
+          <TaskStatusLine status={workStatus ?? null} errorCode={status?.hds?.errorCode} counts={counts} progress={status?.hds?.progress} contactName={contactName} viewer={viewer} personName={personName} sinceS={status?.time ?? sentAt} locale={locale} />
         </div>
       </div>
 
@@ -178,6 +178,7 @@ export function DocumentConversationCard ({
                   )}
                   {viewer === 'person' && notRead(pv.item.content) && (
                     <>
+                      {boxMismatchText(pv.item.content, locale) != null && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400' data-box-mismatch=''>{boxMismatchText(pv.item.content, locale)}</p>}
                       <button type='button' className={btn.link} aria-expanded={looking === pv.candidateId} onClick={() => setLooking(looking === pv.candidateId ? null : pv.candidateId)}>
                         {looking === pv.candidateId ? tx('hideDocument') : tx('seeOnDocument')}
                       </button>

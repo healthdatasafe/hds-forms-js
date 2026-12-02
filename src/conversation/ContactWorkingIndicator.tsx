@@ -19,8 +19,8 @@ export interface ContactWorkingIndicatorProps {
   /** The time (seconds); default: the device's, moving by itself */
   nowS?: number;
   /**
-   * Why an `on-hold` waits (data-model 4.60.0 `task-status.holdCode`, hds-lib `holdCodeOf`): `daily-limit`, `busy`,
-   * `paused` are said; absent or unknown, the general words ("cannot read it right now")
+   * Why an `on-hold` waits (data-model 4.60.0 `task-status.holdCode`, hds-lib `holdCodeOf`): `daily-limit`,
+   * `monthly-limit` (0.80.0, data-model 4.67.0), `busy`, `paused` are said; absent or unknown, the general words ("cannot read it right now")
    */
   holdCode?: string | null;
   locale?: string;
@@ -37,7 +37,7 @@ export interface ContactWorkingIndicatorProps {
  * the next one. Announced politely to screen readers, once per state: the moving time is for the eye, they hear since
  * when. The dots stand still when the person asks for reduced motion.
  */
-const HOLD_CODES = new Set(['daily-limit', 'busy', 'paused']);
+const HOLD_CODES = new Set(['daily-limit', 'monthly-limit', 'busy', 'paused']);
 
 export function ContactWorkingIndicator ({ contactName, status, documentTitle, sinceS, nowS, holdCode, locale, className, bubbleClassName }: ContactWorkingIndicatorProps) {
   const now = useNowS(sinceS, nowS);

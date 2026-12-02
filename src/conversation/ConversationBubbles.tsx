@@ -1,5 +1,6 @@
+import { cmcConversation } from 'hds-lib';
 import type { ConversationItem, DocumentConversation } from 'hds-lib';
-import { errorText, noticeText, statusText, tx } from './labels';
+import { errorText, noticeText, readingProgressText, statusText, tx } from './labels';
 import { answerText, personNameOf, type ConversationViewer } from './answers';
 import type { ConversationTextKey } from './conversationTexts';
 import { bubbleIn, bubbleOut, cx, small } from './ui';
@@ -11,6 +12,11 @@ export interface TaskStatusLineProps {
   status?: string | null;
   errorCode?: string | null;
   counts?: { proposed?: number; questions?: number } | null;
+  /**
+   * 0.80.0 (data-model 4.69.0, C-9): the latest `task-status` alert's `hds.progress`, read with hds-lib `progressOf` (with
+   * `reading` only): "12 rows found", "3 of 12 rows read". An unknown step, or a malformed one, says nothing more.
+   */
+  progress?: { step?: string; done?: number; total?: number } | null;
   contactName: string;
   /** Whose app shows it: the person's (default) or the contact's own, its work in its own words */
   viewer?: ConversationViewer;
@@ -64,8 +70,10 @@ function oldStatusText (status: string | null | undefined, contact: boolean, nam
  * The state of the contact's work on one document. In progress, with `sinceS`: how long it has been, then that it has not
  * started or that there is no news. The moving time is for the eye; a screen reader hears since when, once.
  */
-export function TaskStatusLine ({ status, errorCode, counts, contactName, viewer = 'person', personName, sinceS, nowS, locale, className }: TaskStatusLineProps) {
+export function TaskStatusLine ({ status, errorCode, counts, progress, contactName, viewer = 'person', personName, sinceS, nowS, locale, className }: TaskStatusLineProps) {
   const contact = viewer === 'contact';
+  const reading = progress != null ? cmcConversation.progressOf({ hds: { kind: 'task-status', status, progress } }) : null;
+  const progressLine = readingProgressText(reading);
   const name = personNameOf({ personName });
   const since = sinceS != null && (status == null || isInProgress(status)) ? sinceS : null;
   const now = useNowS(since, nowS);
@@ -75,6 +83,7 @@ export function TaskStatusLine ({ status, errorCode, counts, contactName, viewer
   return (
     <p className={cx(small, className)} role='status' data-work-state={since != null ? state : undefined}>
       <span className='font-medium'>{state !== 'working' ? oldStatusText(status, contact, name) : contact ? contactStatusText(status, name) : statusText(status)}</span>
+      {progressLine != null && <span data-reading-progress={reading!.step}> · {progressLine}</span>}
       {since != null && state === 'working' && <span className='tabular-nums' aria-hidden='true' data-working-counter=''> · {counterText(now - since)}</span>}
       {since != null && state !== 'working' && (
         <>
