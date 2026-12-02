@@ -27,6 +27,7 @@ the item's kind and code, never on an app code.
 | 0.55.0 | ≥ 2.74.0 | ≥ 4.39.0 |
 | 0.56.0 to 0.62.0 | ≥ 2.74.0 | ≥ 4.39.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.72.0 | ≥ 2.92.0 | ≥ 4.63.0 (a delegate's confirm), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.77.0 | ≥ 2.101.0 | ≥ 4.66.0 (a dated grid read in one pass), and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -110,7 +111,10 @@ she just taps.
 first, whichever document it is about (the first `is-this-yours`, then the first document date or row, column or page
 day: `nextStep(…, { gatingOnly: true })`), then the oldest document's step, a summary only when none has one.
 **While the contact works** on the row she just dated, the next row, column or page waiting for its day stays her step.
-From row 2 on, a `which-row-date` suggests the day after the row above ends (`suggestedRowDay`; she checks and saves it).
+From row 2 on, a `which-row-date` suggests the day after the row above ends (`suggestedRowDay`, a wrapper on hds-lib
+`suggestedRowDays` since 0.77.0: only once the row above has her kept day and its last box was read; she checks and
+saves it). Given `conversation` (0.77.0), `QuestionCard` refuses a row day that would not be kept before it is sent
+(hds-lib `rowDayRefusal`: after today, overlapping the row above or below) and names a day the contact handed back.
 
 **The order of steps** (`nextStep`, a pure function of the conversation: leaving and coming back shows the same step):
 `is-this-yours` (nothing is written before it, R3) → the document's date and kind when the contact proposes them (§ 4,
@@ -294,18 +298,33 @@ this document that carries `clientData.hdsSourceAnchor` gets "See it on the docu
 ### `ChartReview` and `chartDraftOf` (a paper chart, a dated grid)
 
 A dated grid of a charting method (Creighton, data-model 4.36.0) checked as a chart, beside her own records:
-`chartDraftOf(conversation, { streamOf?, written? })` → `{ rows, days }`, the rows of hds-feminine-cycle-ui's
+`chartDraftOf(conversation, { streamOf?, written?, sent?, today?, firstDay? })` → `{ rows, days }`, the rows of hds-feminine-cycle-ui's
 `buildCycleChart({ draftRows })` (one per page and `grid.row`, a day per box; `draft`, `edited`, `incomplete`, `unread`;
-dated by her `which-row-date` answer; a row goes on to its last box with a value, whatever its state, `length`, so the
-days already in her record are drawn with her records). `ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
-lang?, contactName?, onEnterDay?, onReplace?, streamOf?, loadPdfJs?, pdfOptions? })` draws the chart (`CycleChart`) and,
+a row goes on to its last box with a value, whatever its state, `length`, so the
+days already in her record are drawn with her records). Since 0.77.0 (data-model 4.66.0) a row is dated by its values'
+`proposal.time`; undated while it has undated values (read before its day); from her kept `which-row-date` answer only
+when it has neither (boxes not read left after `done`). Each row's `ref` carries its `state` (hds-lib `gridRows`:
+`asked`, `checking`, `dated`, `day-not-kept`, `set-aside`, `unasked`), `notKeptDay` and `suggestedDay`.
+`ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
+lang?, contactName?, onEnterDay?, onReplace?, streamOf?, loadPdfJs?, pdfOptions?, selected?, onSelect?, showCrop?,
+renderDayPanel?, askRowDays?, firstDay? })` draws the chart (`CycleChart`) and,
 under the row of the day she taps (above the next row and the legend), that day: what was read, her answers, its box on
 her document, Previous / Next. A draft day: Confirm,
 Change (one value, `ValueCorrectionEditor`), Not on my chart (`skip`). A day she recorded otherwise: Keep mine
 (`duplicate`), and Replace only with `onReplace`, asked twice (confirm, then the host removes her record). A box not read:
 Enter it myself (`onEnterDay({ date, candidateIds })`: her own entry form, then `skip`; dated rows only) or Skip. A dated row
 offers "Confirm row N at once" for its days read in full that she did not record, after its crop is shown; an undated row
-says its first day is asked first. A value refused is said on its day, marked "!" on the chart and counted above it. The
+says its first day is asked first. A value refused is said on its day, marked "!" on the chart and counted above it.
+A host showing its own picture (0.76.0, D80): `selected` / `onSelect` (a controlled selection), `showCrop={false}`,
+`renderDayPanel(panel, selection)`, and the pure `boxAt(draft, { attachmentId?, page, x, y })`.
+**Undated values (0.77.0, data-model 4.66.0):** a value read before its row's day (no `proposal.time`) is drawn and shown
+as read, never answered: no Confirm, Change, Not on my chart, Skip or Enter this day on it, and never said "not read".
+A row whose day is not placed says so by its state: "the days are being placed" (`checking`), "{day} was not kept…
+Give the day again" (`day-not-kept`), "has no day. Its values cannot be saved" (`set-aside`). `askRowDays` asks each
+row's day in the row itself: the crop of the asked box, the day pre-filled (hds-lib `suggestedRowDays`; `firstDay`, the
+day of column 1 the host was given, for the first asked row), Save and Skip through `actions.answer`, a day that would
+not be kept said before it is sent; after a save the next row's day is pre-filled at once. Without it, an asked row
+says to answer its question in the conversation, as before. The
 host imports the chart's stylesheet: `import 'hds-feminine-cycle-ui/cycle-chart.css'`. Fixtures: the test app's Chart
 review tab (`?tab=chart`).
 

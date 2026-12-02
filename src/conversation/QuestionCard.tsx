@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { ProposedValueView, QuestionView } from 'hds-lib';
+import { cmcConversation } from 'hds-lib';
+import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource, type AnchoredDocumentStatus } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { dayText, dayToTime, lineText, optionLabel, questionText, tx } from './labels';
@@ -51,6 +52,11 @@ export interface QuestionCardProps {
    * typed in it, with its hint. Never saved by itself.
    */
   suggestedDay?: string | null;
+  /**
+   * 0.77.0 (data-model 4.66.0): the question's conversation. Given, a `which-row-date` day that would not be kept is said
+   * before it is sent (hds-lib `rowDayRefusal`), and a day the contact handed back is named ("day not kept")
+   */
+  conversation?: DocumentConversation | null;
 }
 
 /** A date of `context.dates`; `anchor` (4.47.0) where it is printed, for a date read on a picture */
@@ -114,7 +120,7 @@ function birthText (identity: { birthDate?: unknown; birthDay?: unknown }, local
  * `which-date`, the options of a choice question, the printed line it is about. An unknown or third-party code is shown,
  * not answerable (R8). Answered: what she answered.
  */
-export function QuestionCard ({ question, about, contactName, sourceOf, busy = false, canUndoMatch = false, canChangeDay = false, onAnswer, locale, loadPdfJs, pdfOptions, className, variant = 'panel', rememberName, suggestedDay }: QuestionCardProps) {
+export function QuestionCard ({ question, about, contactName, sourceOf, busy = false, canUndoMatch = false, canChangeDay = false, onAnswer, locale, loadPdfJs, pdfOptions, className, variant = 'panel', rememberName, suggestedDay, conversation = null }: QuestionCardProps) {
   const c = question.item.content;
   // no name or birth date read: the document's header block (`context.anchor`) is what she answers on, shown at once
   // (a `which-column-date`, 4.39.0, is answered the same way: she types the day printed above the marked column)
@@ -130,8 +136,21 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
   const [otherDay, setOtherDay] = useState('');
   // the suggested day fills the field until she types in it (it may arrive after the card showed)
   const [typed, setTyped] = useState(false);
-  const suggestion = question.code === 'which-row-date' && !typed && suggestedDay != null && isRowDay(suggestedDay) ? suggestedDay : null;
+  // 0.77.0 (4.66.0): the day the contact handed back, never pre-filled again; a day refused before it is sent
+  const rowQuestion = question.code === 'which-row-date';
+  const gridRow = rowQuestion && conversation != null ? cmcConversation.gridRows(conversation).find((r) => r.question?.item.id === question.item.id) ?? null : null;
+  const notKeptDay = gridRow?.state === 'day-not-kept' ? gridRow.notKeptDay : null;
+  const [refusal, setRefusal] = useState<cmcConversation.RowDayRefusal | null>(null);
+  const suggestion = rowQuestion && !typed && suggestedDay != null && isRowDay(suggestedDay) && suggestedDay !== notKeptDay ? suggestedDay : null;
   const rowDay = suggestion ?? otherDay;
+  const saveRowDay = (): void => {
+    const why = rowQuestion && conversation != null ? cmcConversation.rowDayRefusal(conversation, question.item.id, rowDay, today()) : null;
+    // a question hds-lib cannot place is sent as is: the contact checks every day it is given
+    if (why != null && why !== 'unknown-question') { setRefusal(why); return; }
+    setRefusal(null);
+    setChanging(false);
+    send({ action: 'confirm', time: dayToTime(rowDay), timePrecision: 'day' });
+  };
   const [pickingDay, setPickingDay] = useState(false);
   const dayId = useId();
   const answer = question.answer?.content ?? null;
@@ -225,9 +244,15 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
           {rowDate && (
             <span className='inline-flex flex-wrap items-center gap-2'>
               <label htmlFor={dayId} className='sr-only'>{tx(dayLabel)}</label>
-              <input id={dayId} type='date' value={rowDay} max={today()} onChange={(e) => { setTyped(true); setOtherDay(e.target.value); }} className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800' />
-              <button type='button' className={btn.primary} disabled={!can || !isRowDay(rowDay)} onClick={() => { setChanging(false); send({ action: 'confirm', time: dayToTime(rowDay), timePrecision: 'day' }); }}>{tx('save')}</button>
+              <input id={dayId} type='date' value={rowDay} max={today()} onChange={(e) => { setTyped(true); setOtherDay(e.target.value); setRefusal(null); }} className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800' />
+              <button type='button' className={btn.primary} disabled={!can || !isRowDay(rowDay)} onClick={saveRowDay}>{tx('save')}</button>
             </span>
+          )}
+          {notKeptDay != null && (
+            <p className={cx(small, 'w-full')} data-row-day-not-kept={notKeptDay}>{tx('row-date.notKept', { day: dayText(notKeptDay, locale) })}</p>
+          )}
+          {refusal != null && (
+            <p className='w-full text-sm text-red-700 dark:text-red-400' role='alert' data-row-day-refused={refusal}>{tx(`row-date.refused.${refusal}` as ConversationTextKey)}</p>
           )}
           {suggestion != null && (
             <p className={cx(small, 'w-full')} data-row-day-suggested={suggestion}>

@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-02
+
+Needs hds-lib ≥ 2.101.0 (peer range raised from `>=2.92.0`) and data-model ≥ 4.66.0 (a dated grid read in one pass).
+Plan 128 C-5, perki's D84.
+
+### Added
+
+- **`ChartReview` asks a row's day in the row** (opt-in, `askRowDays`): under an asked row, the crop of its asked box,
+  the day pre-filled when it can be deduced (hds-lib `suggestedRowDays`), "Save" and "Skip", answered through
+  `actions.answer` like `QuestionCard`. A day that would not be kept (hds-lib `rowDayRefusal`: after today, overlapping
+  the row above or below) is said before it is sent. After a save the next row's pre-filled day shows at once.
+  `firstDay` (`YYYY-MM-DD`, the day of column 1 the host was given): pre-filled in the first asked row, never sent
+  without her tap.
+- **A line per row state** in `ChartReview`: "{row}: {name} is placing the days" (`checking`), "{row}: {day} was not
+  kept… Give the day again" (`day-not-kept`), "{row} has no day. Its values cannot be saved" (`set-aside`); with
+  `askRowDays`, "{row}: day not given yet" (`asked`).
+- `chartDraftOf`: each row's `ref` carries `state` (hds-lib `gridRows`), `notKeptDay` and `suggestedDay`; options
+  `today` and `firstDay`.
+- `QuestionCard` prop `conversation`: a `which-row-date` day that would not be kept is refused before it is sent, with
+  its reason; a day the contact handed back is named, and never pre-filled again. `DocumentConversationCard` and
+  `ConversationStepBubble` pass it.
+- Texts in en, fr, es, it, pt-BR: `chart.rowAsked`, `chart.rowChecking`, `chart.rowCheckingNoName`, `chart.rowNotKept`,
+  `chart.rowSetAside`, `chart.undatedValues`, `chart.rowDayLabel`, `row-date.suggestedFirst`, `row-date.notKept`,
+  `row-date.refused.*`. Tests `[C5-1]` to `[C5-5]`.
+
+### Changed
+
+- **An undated value is never answered** (data-model 4.66.0): a value of a dated grid without `proposal.time` is shown
+  as read, with "the days of this row are not placed yet", but offers no Confirm, Change, Not on my chart, Skip or Enter
+  this day, and is never said "not read". Its box is not one to check on the chart (0.76.0: Confirm off, "Not on my
+  chart" on).
+- **A box is dated by its values' `proposal.time`**, no longer by the row's answered question: during `checking` (her
+  day given, the contact still placing it) Confirm is no longer offered. `chartDraftOf` dates a row from its dated
+  values; none while it has undated values; from her answer only when it has neither and the contact kept her day (a
+  row after `done`, B-2026-12-01-29), on the asked box's column.
+- `suggestedRowDay(conv, question, today?, firstDay?)` is a wrapper on hds-lib `suggestedRowDays`: a row above whose
+  last box was not read gives no day (0.76.0 counted a not-read box as its end), a row with no value is not suggested,
+  and the next row's day comes as soon as the row above is answered (no longer waiting for its values).
+
 ## [0.76.0] - 2026-12-01
 
 ### Added

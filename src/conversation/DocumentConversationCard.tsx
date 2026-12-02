@@ -140,7 +140,7 @@ export function DocumentConversationCard ({
           />
         ))}
         {conv.identity !== 'not-mine' && docQuestions.map((q) => (
-          <QuestionCard key={q.item.id} question={q} contactName={contactName} sourceOf={sourceOf} busy={busy != null} canChangeDay={!done && !writtenRows.has(gridRowKey(q.item.content) ?? '')} suggestedDay={suggestedRowDay(conv, q)} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />
+          <QuestionCard key={q.item.id} question={q} contactName={contactName} sourceOf={sourceOf} busy={busy != null} canChangeDay={!done && !writtenRows.has(gridRowKey(q.item.content) ?? '')} suggestedDay={suggestedRowDay(conv, q)} conversation={conv} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />
         ))}
         {conv.identity !== 'not-mine' && valueQuestions.map((q) => (
           <QuestionCard key={q.item.id} question={q} about={pvOf(q.item.content.candidateId)} contactName={contactName} sourceOf={sourceOf} busy={busy != null} onAnswer={actions != null ? answerQ(q.item.id) : null} locale={locale} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions} />

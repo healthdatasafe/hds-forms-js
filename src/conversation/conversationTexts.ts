@@ -231,6 +231,25 @@ export const CONVERSATION_TEXTS = {
     it: 'Suggerito: il giorno dopo la fine della riga {n}. Lo verifichi sulla sua tabella e lo cambi se questo ciclo è iniziato un altro giorno.',
     'pt-BR': 'Sugerido: o dia depois do fim da linha {n}. Confira no seu gráfico e altere se este ciclo começou em outro dia.'
   },
+  // 0.77.0 (data-model 4.66.0): a row's day given in the chart itself, refused before it is sent, handed back
+  'row-date.suggestedFirst': {
+    en: 'Suggested: the first day given for this chart. Check it against your chart and change it if needed.',
+    fr: 'Proposé : le premier jour donné pour ce tableau. Vérifiez-le sur votre tableau et changez-le si besoin.',
+    es: 'Sugerido: el primer día indicado para esta gráfica. Compruébelo en su gráfica y cámbielo si hace falta.',
+    it: 'Suggerito: il primo giorno indicato per questa tabella. Lo verifichi sulla sua tabella e lo cambi se serve.',
+    'pt-BR': 'Sugerido: o primeiro dia informado para este gráfico. Confira no seu gráfico e altere se for preciso.'
+  },
+  'row-date.notKept': {
+    en: '{day} was not kept: it does not fit the dates written on the row, or the rows around it. Give the day again.',
+    fr: 'Le {day} n’a pas été retenu : il ne correspond pas aux dates écrites sur la ligne, ou aux lignes autour. Indiquez de nouveau le jour.',
+    es: 'El {day} no se ha conservado: no cuadra con las fechas escritas en la fila, o con las filas de alrededor. Indique de nuevo el día.',
+    it: 'Il {day} non è stato tenuto: non corrisponde alle date scritte sulla riga, o alle righe intorno. Indichi di nuovo il giorno.',
+    'pt-BR': 'O dia {day} não foi mantido: não bate com as datas escritas na linha, ou com as linhas ao redor. Informe o dia de novo.'
+  },
+  'row-date.refused.invalid-day': { en: 'Give a whole day, with its year.', fr: 'Indiquez un jour complet, avec son année.', es: 'Indique un día completo, con su año.', it: 'Indichi un giorno completo, con il suo anno.', 'pt-BR': 'Informe um dia completo, com o ano.' },
+  'row-date.refused.after-today': { en: 'With this day, days of the row would be after today. Check the day and its year.', fr: 'Avec ce jour, des jours de la ligne seraient après aujourd’hui. Vérifiez le jour et son année.', es: 'Con este día, días de la fila quedarían después de hoy. Compruebe el día y su año.', it: 'Con questo giorno, alcuni giorni della riga sarebbero dopo oggi. Verifichi il giorno e il suo anno.', 'pt-BR': 'Com este dia, dias da linha ficariam depois de hoje. Confira o dia e o ano.' },
+  'row-date.refused.overlaps-row-above': { en: 'With this day, the row would start before the row above ends. Check the day.', fr: 'Avec ce jour, la ligne commencerait avant la fin de la ligne du dessus. Vérifiez le jour.', es: 'Con este día, la fila empezaría antes de que termine la fila de arriba. Compruebe el día.', it: 'Con questo giorno, la riga inizierebbe prima della fine della riga sopra. Verifichi il giorno.', 'pt-BR': 'Com este dia, a linha começaria antes do fim da linha de cima. Confira o dia.' },
+  'row-date.refused.overlaps-row-below': { en: 'With this day, the row would end after the row below starts. Check the day.', fr: 'Avec ce jour, la ligne finirait après le début de la ligne du dessous. Vérifiez le jour.', es: 'Con este día, la fila terminaría después de que empiece la fila de abajo. Compruebe el día.', it: 'Con questo giorno, la riga finirebbe dopo l’inizio della riga sotto. Verifichi il giorno.', 'pt-BR': 'Com este dia, a linha terminaria depois do início da linha de baixo. Confira o dia.' },
   'column-date.label': { en: 'The day above the marked column', fr: 'Le jour au-dessus de la colonne marquée', es: 'El día encima de la columna marcada', it: 'Il giorno sopra la colonna segnata', 'pt-BR': 'O dia acima da coluna marcada' },
   // a document dated per page (4.49.0): the day of one page, asked with the page shown; no date offered
   'page-date.label': { en: 'The day of the results on this page', fr: 'Le jour des résultats de cette page', es: 'El día de los resultados de esta página', it: 'Il giorno dei risultati di questa pagina', 'pt-BR': 'O dia dos resultados desta página' },
@@ -420,6 +439,20 @@ export const CONVERSATION_TEXTS = {
   'chart.previous': { en: 'Previous', fr: 'Précédent', es: 'Anterior', it: 'Precedente', 'pt-BR': 'Anterior' },
   'chart.next': { en: 'Next', fr: 'Suivant', es: 'Siguiente', it: 'Successivo', 'pt-BR': 'Próximo' },
   'chart.nothingLeft': { en: 'Nothing is left to answer on this day.', fr: 'Il ne reste rien à répondre pour ce jour.', es: 'No queda nada por responder en este día.', it: 'Per questo giorno non resta nulla a cui rispondere.', 'pt-BR': 'Não resta nada a responder neste dia.' },
+  // 0.77.0 (data-model 4.66.0): a row read before its day, by its state
+  'chart.rowAsked': { en: '{row}: day not given yet.', fr: '{row} : jour pas encore indiqué.', es: '{row}: día aún no indicado.', it: '{row}: giorno non ancora indicato.', 'pt-BR': '{row}: dia ainda não informado.' },
+  'chart.rowChecking': { en: '{row}: {name} is placing the days.', fr: '{row} : {name} place les jours.', es: '{row}: {name} está colocando los días.', it: '{row}: {name} sta collocando i giorni.', 'pt-BR': '{row}: {name} está posicionando os dias.' },
+  'chart.rowCheckingNoName': { en: '{row}: the days are being placed.', fr: '{row} : les jours sont en train d’être placés.', es: '{row}: se están colocando los días.', it: '{row}: i giorni vengono collocati.', 'pt-BR': '{row}: os dias estão sendo posicionados.' },
+  'chart.rowNotKept': {
+    en: '{row}: {day} was not kept. It does not fit the dates written on the row, or the rows around it. Give the day again.',
+    fr: '{row} : le {day} n’a pas été retenu. Il ne correspond pas aux dates écrites sur la ligne, ou aux lignes autour. Indiquez de nouveau le jour.',
+    es: '{row}: el {day} no se ha conservado. No cuadra con las fechas escritas en la fila, o con las filas de alrededor. Indique de nuevo el día.',
+    it: '{row}: il {day} non è stato tenuto. Non corrisponde alle date scritte sulla riga, o alle righe intorno. Indichi di nuovo il giorno.',
+    'pt-BR': '{row}: o dia {day} não foi mantido. Não bate com as datas escritas na linha, ou com as linhas ao redor. Informe o dia de novo.'
+  },
+  'chart.rowSetAside': { en: '{row} has no day. Its values cannot be saved.', fr: '{row} n’a pas de jour. Ses valeurs ne peuvent pas être enregistrées.', es: '{row} no tiene día. Sus valores no se pueden guardar.', it: '{row} non ha un giorno. I suoi valori non possono essere salvati.', 'pt-BR': '{row} não tem dia. Os valores dela não podem ser salvos.' },
+  'chart.undatedValues': { en: 'The days of this row are not placed yet: what was read here cannot be saved until they are.', fr: 'Les jours de cette ligne ne sont pas encore placés : ce qui a été lu ici ne peut pas être enregistré d’ici là.', es: 'Los días de esta fila aún no están colocados: lo leído aquí no se puede guardar hasta entonces.', it: 'I giorni di questa riga non sono ancora collocati: ciò che è stato letto qui non può essere salvato fino ad allora.', 'pt-BR': 'Os dias desta linha ainda não foram posicionados: o que foi lido aqui não pode ser salvo até lá.' },
+  'chart.rowDayLabel': { en: 'The day of the marked box of {row}', fr: 'Le jour de la case marquée de la {row}', es: 'El día de la casilla marcada de la {row}', it: 'Il giorno della casella segnata della {row}', 'pt-BR': 'O dia do quadro marcado da {row}' },
   // D70: a professional checks a chart read for a person and sends the values to her (`actions.handOver`)
   'handOver.line': { en: 'What you check here is sent to {name}, who saves it in one tap. Nothing is saved on your account.', fr: 'Ce que vous vérifiez ici est envoyé à {name}, qui l’enregistre d’un geste. Rien n’est enregistré sur votre compte.', es: 'Lo que compruebe aquí se envía a {name}, que lo guarda con un toque. No se guarda nada en su cuenta.', it: 'Ciò che verifica qui viene inviato a {name}, che lo salva con un tocco. Nulla viene salvato sul suo account.', 'pt-BR': 'O que você conferir aqui é enviado para {name}, que salva com um toque. Nada é salvo na sua conta.' },
   'handOver.send': { en: 'Send to {name}', fr: 'Envoyer à {name}', es: 'Enviar a {name}', it: 'Invia a {name}', 'pt-BR': 'Enviar para {name}' },

@@ -170,8 +170,9 @@ describe('[CHART] chartDraftOf: a dated grid as the rows of a chart draft', () =
       dayAnswer(q1, '2026-01-05'), answer(q3, 'confirm', { timePrecision: 'unknown' })]);
     const { rows } = conv.chartDraftOf(c);
     expect(rows.map((r) => r.startDate)).toEqual(['2026-01-05', undefined, undefined]);
-    expect(rows[0].ref).toEqual({ questionId: q1.id, anchor: anchor(1, 1), attachmentId: 'att1', page: 1, row: 1 });
-    expect((rows[1].ref as any).questionId).toBe(q2.id);
+    expect(rows[0].ref).toEqual({ questionId: q1.id, anchor: anchor(1, 1), attachmentId: 'att1', page: 1, row: 1, state: 'dated', notKeptDay: null, suggestedDay: null });
+    // 0.77.0: row 2 asked, its day pre-filled from row 1 (one box, 5 January)
+    expect(rows[1].ref).toMatchObject({ questionId: q2.id, state: 'asked', suggestedDay: '2026-01-06' });
   });
 
   it('B-2026-11-27-35: a re-shared chart, its row partly in her record, is drawn to its last box', () => {
@@ -188,27 +189,36 @@ describe('[CHART] chartDraftOf: a dated grid as the rows of a chart draft', () =
     expect(rows[1]).toMatchObject({ id: 'att1:1:2', days: [], length: 20 });
   });
 
-  it('a row day is suggested from the row above: the day after its last box (provisional, Fable, D64)', () => {
+  it('a row day is suggested from the row above: the day after its last box (D64; 0.77.0 hds-lib suggestedRowDays)', () => {
     const q1 = rowQ(1);
     const q2 = rowQ(2);
     const q3 = rowQ(3);
-    const base = [q1, q2, q3, mucus('a', 1, 1, '4'), mucus('b', 1, 27, '4'), notRead('n', 1, 29), dayAnswer(q1, '2026-01-05')];
+    // 4.66.0: every row's values are read at once, undated until her day (a row with no value is not asked a day)
+    const base = [q1, q2, q3, mucus('a', 1, 1, '4'), mucus('b', 1, 27, '4'), mucus('z', 1, 29, '4'), dayAnswer(q1, '2026-01-05'),
+      mucus('r2', 2, 1, '4', { dated: false }), mucus('r3', 3, 1, '4', { dated: false })];
     const qv = (c: any, q: any) => c.questions.find((x: any) => x.item.id === q.id);
     let c = of(base);
-    // row 1: 5 January to 2 February (29 boxes, the last one not read): row 2 starts on 3 February
+    // row 1: 5 January to 2 February (29 boxes): row 2 starts on 3 February
     expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBe('2026-02-03');
+    // 4.66.0: a row above ending on a box not read gives no day (its end is not known)
+    const ends = of([q1, q2, mucus('a', 1, 1, '4'), mucus('b', 1, 27, '4'), notRead('n', 1, 29), dayAnswer(q1, '2026-01-05'), mucus('r2', 2, 1, '4', { dated: false })]);
+    expect(conv.suggestedRowDay(ends, qv(ends, q2), '2026-11-30')).toBeNull();
+    // firstDay: the first asked row; an answered question never
+    expect(conv.suggestedRowDay(c, qv(c, q1), '2026-11-30', '2026-01-05')).toBeNull();
+    const fresh = of([q1, mucus('a', 1, 1, '4', { dated: false })]);
+    expect(conv.suggestedRowDay(fresh, qv(fresh, q1), '2026-11-30', '2026-01-05')).toBe('2026-01-05');
     // row 3: row 2 not dated yet; row 1 has no row above; a day to come is never suggested
     expect(conv.suggestedRowDay(c, qv(c, q3), '2026-11-30')).toBeNull();
     expect(conv.suggestedRowDay(c, qv(c, q1), '2026-11-30')).toBeNull();
     expect(conv.suggestedRowDay(c, qv(c, q2), '2026-02-01')).toBeNull();
-    // row 2 dated, its values not proposed yet (the contact works on them): nothing yet
+    // 4.66.0: row 2's day given, the contact still placing it: row 3's day at once, without waiting for the contact
     c = of([...base, dayAnswer(q2, '2026-02-04')]);
-    expect(conv.suggestedRowDay(c, qv(c, q3), '2026-11-30')).toBeNull();
-    // only not-read boxes on the row above: its values are not proposed
-    c = of([q1, q2, notRead('n1', 1, 1), notRead('n2', 1, 30), dayAnswer(q1, '2026-01-05')]);
+    expect(conv.suggestedRowDay(c, qv(c, q3), '2026-11-30')).toBe('2026-02-05');
+    // only not-read boxes on the row above: its end is not known
+    c = of([q1, q2, notRead('n1', 1, 1), notRead('n2', 1, 30), dayAnswer(q1, '2026-01-05'), mucus('r2', 2, 1, '4', { dated: false })]);
     expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBeNull();
     // row 1 skipped: nothing
-    c = of([q1, q2, mucus('a', 1, 1, '4'), answer(q1, 'skip')]);
+    c = of([q1, q2, mucus('a', 1, 1, '4', { dated: false }), answer(q1, 'skip'), mucus('r2', 2, 1, '4', { dated: false })]);
     expect(conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')).toBeNull();
   });
 });
@@ -233,7 +243,8 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
       notRead('n6', 1, 6),
       a7, answer(a7, 'correct', { candidateIds: ['a7'], written: [{ candidateId: 'a7', eventId: 'w7' }] }),
       mucus('a8', 1, 8, '6C', { status: 'check' }),
-      mucus('b1', 2, 1, '4', { dated: false })
+      mucus('b1', 2, 1, '4', { dated: false }),
+      notRead('bn2', 2, 2)
     ];
   }
   const dayOf = (e: any) => new Date(e.time * 1000).toISOString().slice(0, 10);
@@ -251,7 +262,9 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     for (const n of [2, 3, 4, 5, 6, 8]) expect(dayButton(0, n), `day ${n}`).not.toBeNull();
     // corrected and nothing left to answer
     expect(dayButton(0, 7)).toBeNull();
-    expect(dayButton(1, 1)).not.toBeNull();
+    // 0.77.0 (4.66.0): an undated value is drawn, never one to answer; the box not read beside it is
+    expect(dayButton(1, 1)).toBeNull();
+    expect(dayButton(1, 2)).not.toBeNull();
     expect(container.textContent).toContain('Tap a day on the chart to check it.');
     await click(dayButton(0, 1));
     expect(button('Confirm', detail()!)).toBeNull();
@@ -296,7 +309,7 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     expect(before(detail()!, legend())).toBe(true);
     expect(container.querySelectorAll('[data-chart-day]')).toHaveLength(1);
     expect(container.textContent).not.toContain('Tap a day on the chart to check it.');
-    await click(dayButton(1, 1));
+    await click(dayButton(1, 2));
     expect(cycles()[1].contains(detail())).toBe(true);
     expect(cycles()[0].querySelector('[data-chart-day]')).toBeNull();
   });
@@ -450,9 +463,14 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
     await render(review(a, { onEnterDay: vi.fn() }));
     expect(container.querySelector('[data-chart-row-undated]')!.textContent).toContain('Row 2: its first day is not answered yet');
     expect(container.querySelectorAll('[data-chart-row-confirm]')).toHaveLength(1);
-    await click(dayButton(1, 1));
-    expect((button('Confirm', detail()!) as HTMLButtonElement).disabled).toBe(true);
-    expect((button('Not on my chart', detail()!) as HTMLButtonElement).disabled).toBe(false);
+    // 0.77.0 (4.66.0): its undated value offers no answer at all (0.76.0: Confirm off, "Not on my chart" on)
+    expect(dayButton(1, 1)).toBeNull();
+    await click(dayButton(1, 2));
+    expect(button('Confirm', detail()!)).toBeNull();
+    expect(button('Not on my chart', detail()!)).toBeNull();
+    expect(button('Enter this day')).toBeNull();
+    await click(button('Skip', detail()!));
+    expect(a.dismiss).toHaveBeenCalledWith(['bn2'], 'skip', expect.any(Number));
     await render(review(a, { onEnterDay: vi.fn() }, [rowQ(2), notRead('m1', 2, 1)]));
     await click(dayButton(0, 1));
     expect(button('Enter this day')).toBeNull();
@@ -587,6 +605,150 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
       expect(cycles().some((c) => c.contains(detail()))).toBe(false);
       expect(container.querySelectorAll('[data-chart-day]')).toHaveLength(1);
     });
+  });
+});
+
+describe('[C5] 0.77.0 (data-model 4.66.0, D84): a chart page read in one pass', () => {
+  const undated = (id: string, row: number, column: number) => mucus(id, row, column, '4', { dated: false });
+  /** A question the contact rewrote after her answer (it handed her day back) */
+  const rewritten = (q: any, at = 300) => ({ ...q, modified: at });
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  const show = (items: any[], a: any, extra: Record<string, any> = {}) => (
+    <conv.ChartReview conversation={of(items)} actions={a} today='2026-11-30' sourceOf={sourceOf} lang='en' contactName='HDS Reader' {...extra} />
+  );
+  const rowOf = (id: string) => container.querySelector(`[data-chart-row-state="${id}"]`);
+  const setInput = async (input: HTMLInputElement, v: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it('[C5-1] chartDraftOf: start dates and states for asked, checking, dated, day not kept, set aside, and after done', () => {
+    const [q1, q2, q3, q4, q5, q6] = [rowQ(1), rowQ(2), rowQ(3), rowQ(4), rowQ(5), rowQ(6)];
+    const items = [
+      q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), // dated
+      q2, undated('u2', 2, 1), undated('u2b', 2, 3), // asked
+      q3, undated('u3', 3, 1), dayAnswer(q3, '2026-03-01'), // checking: her day given, values still undated
+      rewritten(q4), undated('u4', 4, 1), dayAnswer(q4, '2026-04-01'), // day not kept
+      q5, undated('u5', 5, 1), answer(q5, 'skip'), // set aside
+      q6, notRead('n6', 6, 4, ), dayAnswer(q6, '2026-06-01') // after done: only a box not read left, her day kept
+    ];
+    const { rows } = conv.chartDraftOf(of(items), { today: '2026-11-30' });
+    expect(rows.map((r) => [(r.ref as any).row, (r.ref as any).state, r.startDate])).toEqual([
+      [1, 'dated', '2026-01-05'], [2, 'asked', undefined], [3, 'checking', undefined], [4, 'day-not-kept', undefined],
+      [5, 'set-aside', undefined], [6, 'checking', '2026-06-01']
+    ]);
+    expect((rows[3].ref as any).notKeptDay).toBe('2026-04-01');
+    // row 2 follows row 1 (two boxes, 5 and 6 January): 7 January, pre-filled, never an answer
+    expect((rows[1].ref as any).suggestedDay).toBe('2026-01-07');
+    // a row dated by its values, whatever her answer says; a day asked on box 3
+    const q7 = item('question', { code: 'which-row-date', context: { grid: { row: 1, column: 3 }, anchor: anchor(1, 3) } });
+    expect(conv.chartDraftOf(of([q7, notRead('n7', 1, 5), dayAnswer(q7, '2026-01-07')])).rows[0].startDate).toBe('2026-01-05');
+    expect(conv.chartDraftOf(of([q1, mucus('d1', 1, 1, '4'), dayAnswer(q1, '2026-02-02')])).rows[0].startDate).toBe('2026-01-05');
+  });
+
+  it('[C5-2] undated values are shown as read, never answered, never "not read"; one line per row state', async () => {
+    const [q1, q2, q3, q4] = [rowQ(1), rowQ(2), rowQ(3), rowQ(4)];
+    const items = [
+      q1, undated('u1', 1, 1), undated('u1b', 1, 2), notRead('n1', 1, 3), // asked
+      q2, undated('u2', 2, 1), dayAnswer(q2, '2026-02-01'), // checking: Confirm was on in 0.76.0
+      rewritten(q3), undated('u3', 3, 1), dayAnswer(q3, '2026-03-01'), // day not kept
+      q4, undated('u4', 4, 1), answer(q4, 'skip') // set aside
+    ];
+    const a = actions();
+    const onSelect = vi.fn();
+    await render(show(items, a, { onEnterDay: vi.fn(), onSelect }));
+    expect(container.querySelector('[data-chart-row-undated]')!.textContent).toContain('Row 1: its first day is not answered yet');
+    expect(rowOf('checking')!.textContent).toBe('Row 2: HDS Reader is placing the days.');
+    expect(rowOf('day-not-kept')!.textContent).toBe('Row 3: March 1, 2026 was not kept. It does not fit the dates written on the row, or the rows around it. Give the day again.');
+    expect(rowOf('set-aside')!.textContent).toBe('Row 4 has no day. Its values cannot be saved.');
+    // only the box not read is one to answer
+    expect([dayButton(0, 1), dayButton(0, 2), dayButton(1, 1), dayButton(2, 1), dayButton(3, 1)]).toEqual([null, null, null, null, null]);
+    expect(dayButton(0, 3)).not.toBeNull();
+    // a host selecting an undated box (its own picture, D80): the value as read, no answer on it
+    const cycleId = conv.chartDraftOf(of(items)).rows[1].id;
+    await render(show(items, a, { selected: { cycleId, day: 1 }, onEnterDay: vi.fn() }));
+    const d = detail()!;
+    expect(d.querySelector('[data-candidate="u2"]')!.textContent).toContain('Row 2, box 1: 4');
+    expect(d.querySelector('[data-chart-undated]')).not.toBeNull();
+    expect(d.textContent).not.toMatch(/not read/i);
+    expect(d.textContent).not.toContain('Nothing is left to answer');
+    for (const t of ['Confirm', 'Change', 'Not on my chart', 'Skip', 'Enter this day']) expect(button(t, d), t).toBeNull();
+    expect(a.confirm).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-chart-row-confirm]')).toBeNull();
+  });
+
+  it('[C5-3] askRowDays: the row\'s day in the row, pre-filled from firstDay, saved in one tap; the next row\'s day at once', async () => {
+    const [q1, q2] = [rowQ(1), rowQ(2)];
+    const base = [q1, undated('u1', 1, 1), undated('u1b', 1, 2), q2, undated('u2', 2, 1)];
+    const a = actions();
+    await render(show(base, a, { askRowDays: true, firstDay: '2026-01-05' }));
+    expect(rowOf('asked')!.textContent).toBe('Row 1: day not given yet.');
+    const ask1 = container.querySelector('[data-chart-row-ask]')!;
+    expect(ask1.querySelector('[role="region"]')).not.toBeNull();
+    expect(ask1.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2026-01-05');
+    expect(ask1.querySelector('[data-row-day-suggested]')!.textContent).toContain('the first day given for this chart');
+    // row 2 waits for row 1's day: asked, nothing pre-filled
+    const asks = () => [...container.querySelectorAll('[data-chart-row-ask]')];
+    expect(asks()).toHaveLength(2);
+    expect(asks()[1].querySelector<HTMLInputElement>('input')!.value).toBe('');
+    await click(button('Save', ask1));
+    expect(a.answer).toHaveBeenCalledWith(q1.id, { action: 'confirm', time: Date.parse('2026-01-05T12:00:00Z') / 1000, timePrecision: 'day' }, expect.any(Number));
+    // the host reads the conversation again: row 1 is placed by the contact, row 2's day is there at once (6 + 1)
+    await act(async () => { root!.render(show([...base, dayAnswer(q1, '2026-01-05')], a, { askRowDays: true, firstDay: '2026-01-05' })); });
+    expect(rowOf('checking')).not.toBeNull();
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0].querySelector<HTMLInputElement>('input')!.value).toBe('2026-01-07');
+    expect(asks()[0].querySelector('[data-row-day-suggested]')!.textContent).toContain('the day after row 1 ends');
+    await click(button('Skip', asks()[0]));
+    expect(a.answer).toHaveBeenLastCalledWith(q2.id, { action: 'skip' }, expect.any(Number));
+  });
+
+  it('[C5-4] askRowDays: a day that would not be kept is said and not sent; a day handed back is never pre-filled again', async () => {
+    const [q1, q2] = [rowQ(1), rowQ(2)];
+    const a = actions();
+    // row 1 dated 5 to 6 January; row 2 asked
+    const items = [q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), q2, undated('u2', 2, 1), undated('u2b', 2, 2)];
+    await render(show(items, a, { askRowDays: true }));
+    const ask = container.querySelector('[data-chart-row-ask]')!;
+    const input = ask.querySelector<HTMLInputElement>('input')!;
+    expect(input.value).toBe('2026-01-07');
+    await setInput(input, '2026-01-06');
+    await click(button('Save', ask));
+    expect(ask.querySelector('[data-row-day-refused]')!.textContent).toBe('With this day, the row would start before the row above ends. Check the day.');
+    await setInput(input, '2026-11-30');
+    await click(button('Save', ask));
+    expect(ask.querySelector('[data-row-day-refused="after-today"]')).not.toBeNull();
+    expect(a.answer).not.toHaveBeenCalled();
+    // 7 January handed back: said, and not pre-filled again
+    const back = [q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), rewritten(q2), undated('u2', 2, 1), dayAnswer(q2, '2026-01-07')];
+    await render(show(back, a, { askRowDays: true }));
+    expect(rowOf('day-not-kept')!.textContent).toContain('January 7, 2026 was not kept');
+    expect(container.querySelector<HTMLInputElement>('[data-chart-row-ask] input')!.value).toBe('');
+  });
+
+  it('[C5-5] QuestionCard: a row day refused before it is sent, with its reason; a day handed back named, never pre-filled', async () => {
+    const [q1, q2] = [rowQ(1), rowQ(2)];
+    const c = of([q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), q2, undated('u2', 2, 1)]);
+    const onAnswer = vi.fn();
+    const qv = (cv: any, q: any) => cv.questions.find((x: any) => x.item.id === q.id);
+    await render(<conv.QuestionCard question={qv(c, q2)} contactName='HDS Reader' onAnswer={onAnswer} conversation={c} suggestedDay={conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(input.value).toBe('2026-01-07');
+    await setInput(input, '2026-01-05');
+    await click(button('Save'));
+    expect(container.querySelector('[data-row-day-refused]')!.getAttribute('data-row-day-refused')).toBe('overlaps-row-above');
+    expect(onAnswer).not.toHaveBeenCalled();
+    await setInput(input, '2026-01-08');
+    expect(container.querySelector('[data-row-day-refused]')).toBeNull();
+    await click(button('Save'));
+    expect(onAnswer).toHaveBeenCalledWith({ action: 'confirm', time: Date.parse('2026-01-08T12:00:00Z') / 1000, timePrecision: 'day' });
+
+    const back = of([q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), rewritten(q2), undated('u2', 2, 1), dayAnswer(q2, '2026-01-07')]);
+    await render(<conv.QuestionCard question={qv(back, q2)} contactName='HDS Reader' onAnswer={vi.fn()} conversation={back} suggestedDay='2026-01-07' />);
+    expect(container.querySelector('[data-row-day-not-kept]')!.textContent).toContain('January 7, 2026 was not kept');
+    expect(container.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('');
   });
 });
 

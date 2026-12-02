@@ -155,6 +155,7 @@ export function ConversationStepBubble ({
         busy={busy != null}
         onAnswer={actions != null ? (a) => { run('q', () => actions.answer(step.question.item.id, a, shownAt, noteArg)); } : null}
         suggestedDay={suggestedRowDay(conversation, step.question)}
+        conversation={conversation}
         locale={locale}
         loadPdfJs={loadPdfJs}
         pdfOptions={pdfOptions}

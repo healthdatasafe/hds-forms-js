@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { buildCycleChart, canChart, CycleChart, daysToCheck, nextToCheck, registry } from 'hds-feminine-cycle-ui';
 import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-feminine-cycle-ui';
-import type { DocumentConversation, ProposedValueView } from 'hds-lib';
+import { cmcConversation } from 'hds-lib';
+import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent, type ChartRowRef, type ChartSelection } from './chartDraft';
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
-import { dayText, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
+import { dayText, dayToTime, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
 import { shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
@@ -69,6 +70,18 @@ export interface ChartReviewProps {
    * elsewhere.
    */
   renderDayPanel?: (panel: ReactNode, selection: ChartSelectionInfo | null) => ReactNode;
+  /**
+   * 0.77.0 (data-model 4.66.0, D84): each row's day asked in the row itself, under it: the crop of the asked box, the day
+   * pre-filled when it can be deduced (hds-lib `suggestedRowDays`), "Save" and "Skip", answered through `actions.answer`.
+   * A day that would not be kept is said before it is sent (hds-lib `rowDayRefusal`). Default false: the row says to
+   * answer its question in the conversation.
+   */
+  askRowDays?: boolean;
+  /**
+   * 0.77.0: the day of column 1 the host was given for the chart (`YYYY-MM-DD`): pre-filled in the first asked row of the
+   * first page, never sent without her tap
+   */
+  firstDay?: string | null;
 }
 
 /** A selected box and what a host needs to follow it (0.76.0, D80) */
@@ -109,12 +122,15 @@ function refusalText (reason: string, contactName: string | undefined): string {
  * it (hds-feminine-cycle-ui `CycleChart`), under the row of the day she taps that day's box on her document and what was read, and
  * her answers: Confirm, Change, Not on my chart; on a day she recorded otherwise, Keep mine or Replace (asked twice); on a
  * box not read, Enter this day or Skip. A dated row can be confirmed at once, after its crop is shown, for its days read
- * in full that she did not record. Nothing is written without her tap; a value refused is said on its day. Needs the
- * chart's stylesheet: the host imports `hds-feminine-cycle-ui/cycle-chart.css`.
+ * in full that she did not record. Nothing is written without her tap; a value refused is said on its day. 0.77.0
+ * (data-model 4.66.0): a value read before its row's day (undated) is shown, never answered; a row whose day is not
+ * placed says so by its state; `askRowDays` asks the row's day in the row. Needs the chart's stylesheet: the host imports
+ * `hds-feminine-cycle-ui/cycle-chart.css`.
  */
 export function ChartReview ({
   conversation, actions, recorded = [], dayOf, today, sourceOf, loadPdfJs, pdfOptions, columns = 7, lang, contactName,
-  onEnterDay, onReplace, streamOf, className, selected: selectedProp, onSelect, showCrop = true, renderDayPanel
+  onEnterDay, onReplace, streamOf, className, selected: selectedProp, onSelect, showCrop = true, renderDayPanel,
+  askRowDays = false, firstDay = null
 }: ChartReviewProps) {
   const [ownSelected, setOwnSelected] = useState<Selected | null>(null);
   // 0.76.0 (D80): controlled by the host when it passes `selected` (null included)
@@ -150,7 +166,8 @@ export function ChartReview ({
   const who = handOver?.name ?? '';
 
   const byId = new Map<string, ChartEvent>(recorded.flatMap((e) => (typeof e.id === 'string' ? [[e.id, e] as [string, ChartEvent]] : [])));
-  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null, ...(handOver?.sent != null ? { sent: handOver.sent } : {}) });
+  const todayIs = today ?? localToday();
+  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null, today: todayIs, firstDay, ...(handOver?.sent != null ? { sent: handOver.sent } : {}) });
   if (draft.rows.length === 0) return null;
   const pvs = new Map<string, ProposedValueView>(conversation.proposedValues.map((pv) => [pv.candidateId, pv]));
   const pages = new Set(draft.rows.map((r) => (r.ref as ChartRowRef).page));
@@ -159,7 +176,7 @@ export function ChartReview ({
     const name = rowName(r.ref as ChartRowRef);
     return { ...r, title: r.startDate != null ? tx('chart.rowFrom', { row: name, date: dayText(r.startDate, lang) }) : name };
   });
-  const built = buildCycleChart<ChartDraftEvent | ChartEvent>(recorded, rep, { dayOf: (e) => dayOf?.(e as ChartEvent) ?? null, today: today ?? localToday(), draftRows: rows });
+  const built = buildCycleChart<ChartDraftEvent | ChartEvent>(recorded, rep, { dayOf: (e) => dayOf?.(e as ChartEvent) ?? null, today: todayIs, draftRows: rows });
   // her records on other days are not part of this chart: never said as "not on the chart"
   const model = { ...built, unplaced: built.unplaced.filter((u) => u.reason !== 'outside-rows') };
   // what she confirmed or corrected from this chart is the chart's own: a day is "recorded otherwise" only by a record
@@ -173,7 +190,11 @@ export function ChartReview ({
   modelRef.current = model;
 
   const refOf = (day: ChartDay<any>): ChartDayRef | null => (day.draft?.ref as ChartDayRef | undefined) ?? null;
-  const openOf = (ref: ChartDayRef | null): string[] => (ref?.candidateIds ?? []).filter((id) => pvs.get(id)?.state === 'open');
+  // 0.77.0 (4.66.0): an undated value (its row's day not placed yet) is shown, never answered
+  const openOf = (ref: ChartDayRef | null): string[] => (ref?.candidateIds ?? []).filter((id) => {
+    const pv = pvs.get(id);
+    return pv?.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content);
+  });
   const actionable = (day: ChartDay<any>): boolean => {
     const ref = refOf(day);
     if (ref == null) return false;
@@ -181,11 +202,11 @@ export function ChartReview ({
     return openOf(ref).length > 0 || ref.notReadIds.length > 0;
   };
   const checkOpts = { actionable };
-  const shownAt = (ids: string[]): number => {
-    const key = ids.map((id) => `${id}@${pvs.get(id)?.item.modified ?? ''}`).sort().join(',');
+  const shownAtKey = (key: string): number => {
     if (!seen.current.has(key)) seen.current.set(key, shownAtOf(conversation));
     return seen.current.get(key)!;
   };
+  const shownAt = (ids: string[]): number => shownAtKey(ids.map((id) => `${id}@${pvs.get(id)?.item.modified ?? ''}`).sort().join(','));
   const stillOpen = (id: string): boolean => pvs.get(id)?.state === 'open';
   const refusedIds = Object.keys(refused).filter(stillOpen);
 
@@ -256,7 +277,7 @@ export function ChartReview ({
         can={can} actions={actions} busy={busy} refused={refused}
         correcting={correcting} setCorrecting={setCorrecting} replacing={replacing} setReplacing={setReplacing} notice={notice}
         onEnterDay={onEnterDay} onReplace={isManaged(actions) || isHandOver(actions) ? undefined : onReplace}
-        handOver={handOver} showCrop={showCrop}
+        handOver={handOver} showCrop={showCrop} askRowDays={askRowDays}
         act={async (ids, fn, after) => {
           const ok = await run(ids, fn);
           if (!ok) return;
@@ -282,12 +303,49 @@ export function ChartReview ({
     return <>{confirm}{here != null && <div className='mt-2'>{here}</div>}</>;
   };
 
+  /** 0.77.0 (askRowDays): the row's day asked in the row, while its question waits */
+  const rowAsk = (c: ChartCycle<any>, ref: ChartRowRef, name: string): ReactNode => {
+    if (!askRowDays || actions == null || ref.questionId == null) return null;
+    const q = conversation.questions.find((x) => x.item.id === ref.questionId) ?? null;
+    if (q == null || !q.answerable || q.state !== 'open') return null;
+    const qid = q.item.id;
+    const at = shownAtKey(`q:${qid}@${q.item.modified}`);
+    const refusal = refused[qid] != null ? refusalText(refused[qid], contactName) : null;
+    return (
+      <RowDayAsk
+        key={`${qid}@${q.item.modified}`}
+        rowId={c.id} question={q} name={name} suggestedDay={ref.suggestedDay} firstRow={ref.row === 1}
+        today={todayIs} busy={busy} refusal={refusal}
+        source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
+        anchor={ref.anchor} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
+        check={(day) => {
+          const why = cmcConversation.rowDayRefusal(conversation, qid, day, todayIs);
+          // a question hds-lib cannot place is sent as is: the contact checks every day it is given
+          return why === 'unknown-question' ? null : why;
+        }}
+        onSave={(day) => run([qid], () => actions.answer(qid, { action: 'confirm', time: dayToTime(day), timePrecision: 'day' }, at))}
+        onSkip={() => run([qid], () => actions.answer(qid, { action: 'skip' }, at))}
+      />
+    );
+  };
+
+  /** 0.77.0 (4.66.0): a row whose day is not placed, by its state; else its confirm at once */
   const rowConfirm = (c: ChartCycle<any>): ReactNode => {
     if (c.row == null) return null;
     const ref = (c.ref as ChartRowRef | undefined) ?? null;
     if (ref == null) return null;
     const name = rowName(ref);
-    if (c.startDate == null) return <p className={cx(small, 'mt-1')} data-chart-row-undated={c.id}>{tx('chart.rowUndated', { row: name })}</p>;
+    const line = (state: string, text: string): ReactNode => <p className={cx(small, 'mt-1')} data-chart-row-state={state}>{text}</p>;
+    if (ref.state === 'set-aside') return line('set-aside', tx('chart.rowSetAside', { row: name }));
+    if (ref.state === 'day-not-kept') {
+      return <>{line('day-not-kept', tx('chart.rowNotKept', { row: name, day: ref.notKeptDay != null ? dayText(ref.notKeptDay, lang) : '' }))}{rowAsk(c, ref, name)}</>;
+    }
+    if (c.startDate == null) {
+      if (ref.state === 'checking') return line('checking', contactName ? tx('chart.rowChecking', { row: name, name: contactName }) : tx('chart.rowCheckingNoName', { row: name }));
+      const ask = ref.state === 'asked' ? rowAsk(c, ref, name) : null;
+      if (ask != null) return <>{line('asked', tx('chart.rowAsked', { row: name }))}{ask}</>;
+      return <p className={cx(small, 'mt-1')} data-chart-row-undated={c.id}>{tx('chart.rowUndated', { row: name })}</p>;
+    }
     // only its days read in full, not recorded, every value confirmable with its day: never incomplete, unread, edited, differs
     const eligible = c.days.filter((d) => {
       const r = refOf(d);
@@ -369,6 +427,80 @@ export function ChartReview ({
   );
 }
 
+interface RowDayAskProps {
+  rowId: string;
+  question: QuestionView;
+  name: string;
+  /** The day pre-filled, never sent without her tap */
+  suggestedDay: string | null;
+  /** Row 1: a pre-filled day is the chart's first day, not the day after a row above */
+  firstRow: boolean;
+  today: string;
+  busy: boolean;
+  /** Why the last answer was not saved, in words */
+  refusal: string | null;
+  source: AnchoredDocumentSource | null;
+  anchor: ChartAnchor | null;
+  loadPdfJs?: () => Promise<PdfJsLike>;
+  pdfOptions?: Record<string, unknown>;
+  /** Why the day would not be kept (hds-lib `rowDayRefusal`), null when it can be sent */
+  check: (day: string) => cmcConversation.RowDayRefusal | null;
+  onSave: (day: string) => Promise<boolean>;
+  onSkip: () => Promise<boolean>;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A row's day asked in the row (0.77.0, askRowDays): the crop of its asked box, the day pre-filled, Save, Skip */
+function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy, refusal, source, anchor, loadPdfJs, pdfOptions, check, onSave, onSkip }: RowDayAskProps) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const [why, setWhy] = useState<cmcConversation.RowDayRefusal | null>(null);
+  const dayId = useId();
+  const day = typed ?? suggestedDay ?? '';
+  const prefilled = typed == null && suggestedDay != null;
+  const can = question.answerable && !busy;
+  const whole = ISO_DAY.test(day) && day >= '1900';
+  return (
+    <div className={cx(card, 'mt-2 space-y-2')} data-chart-row-ask={rowId}>
+      {anchor != null && (
+        <AnchoredDocumentView
+          source={source}
+          anchor={{ page: anchor.page, bbox: anchor.bbox }}
+          label={tx('chart.rowDayLabel', { row: name })}
+          loadPdfJs={loadPdfJs}
+          pdfOptions={pdfOptions}
+        />
+      )}
+      <div className='flex flex-wrap items-center gap-2'>
+        <label htmlFor={dayId} className='text-sm'>{tx('chart.rowDayLabel', { row: name })}</label>
+        <input
+          id={dayId} type='date' value={day} max={today}
+          onChange={(e) => { setTyped(e.target.value); setWhy(null); }}
+          className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800'
+        />
+        <button
+          type='button' className={btn.primary} disabled={!can || !whole}
+          onClick={() => {
+            const refused = check(day);
+            setWhy(refused);
+            if (refused == null) onSave(day);
+          }}
+        >
+          {tx('save')}
+        </button>
+        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { onSkip(); }}>{tx('skip')}</button>
+      </div>
+      {prefilled && (
+        <p className={small} data-row-day-suggested={suggestedDay}>
+          {firstRow ? tx('row-date.suggestedFirst') : tx('row-date.suggested', { n: Number((question.item.content.grid ?? question.item.content.context?.grid)?.row) - 1 })}
+        </p>
+      )}
+      {why != null && <p className='text-sm text-red-700 dark:text-red-400' role='alert' data-row-day-refused={why}>{tx(`row-date.refused.${why}` as ConversationTextKey)}</p>}
+      {why == null && refusal != null && <p className='text-sm text-red-700 dark:text-red-400' role='alert'>{refusal}</p>}
+    </div>
+  );
+}
+
 interface DayDetailProps {
   cycle: ChartCycle<any>;
   day: ChartDay<any>;
@@ -401,18 +533,22 @@ interface DayDetailProps {
   handOver?: { name: string; sent?: ReadonlySet<string> } | null;
   /** 0.76.0 (D80): false draws no crop of the box */
   showCrop?: boolean;
+  /** 0.77.0: the row's day is asked in the row */
+  askRowDays?: boolean;
 }
 
 /** The day she tapped: what was read, her answers by case, the box on her document, previous / next */
 function DayDetail ({
   cycle, day, dayRef, pvs, lang, contactName, sourceOf, loadPdfJs, pdfOptions, can, actions, busy, refused, correcting, setCorrecting,
   replacing, setReplacing, notice, onEnterDay, onReplace, act, shownAt, hasPrevious, hasNext, onPrevious, onNext, handOver = null,
-  showCrop = true
+  showCrop = true, askRowDays = false
 }: DayDetailProps) {
   const who = handOver?.name ?? '';
   const read = (dayRef?.candidateIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
   const notReadPvs = (dayRef?.notReadIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
-  const open = read.filter((pv) => pv.state === 'open').map((pv) => pv.candidateId);
+  // 0.77.0 (4.66.0): an undated value is shown as read, never answered: no confirm, change, skip or entry on it
+  const undated = read.some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
+  const open = read.filter((pv) => pv.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content)).map((pv) => pv.candidateId);
   const notReadIds = notReadPvs.map((pv) => pv.candidateId);
   const dated = cycle.startDate != null && day.date != null;
   const state = day.draft?.state;
@@ -474,7 +610,7 @@ function DayDetail ({
     answers = (
       <div className='flex flex-wrap gap-2'>
         <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(open, () => actions.confirm(open, at)); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('confirm')}</button>
-        {read.filter((pv) => pv.state === 'open' && pv.item.content.proposal != null).map((pv) => (
+        {read.filter((pv) => open.includes(pv.candidateId) && pv.item.content.proposal != null).map((pv) => (
           <button
             key={pv.candidateId} type='button' className={btn.outline} disabled={!can || !dated}
             aria-label={open.length > 1 ? tx('chart.changeOne', { line: lineText(pv.item.content) }) : undefined}
@@ -530,10 +666,11 @@ function DayDetail ({
       {state === 'unread' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.unread') : tx('chart.unread')}</p>}
       {day.relation === 'differs' && <p className='text-sm'>{handOver != null ? tx('handOver.differs', { name: who }) : tx('chart.differs')}</p>}
       {day.relation === 'same' && <p className='text-sm'>{handOver != null ? tx('handOver.same', { name: who }) : tx('chart.same')}</p>}
-      {!dated && <p className={small}>{tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
+      {undated && <p className={small} data-chart-undated=''>{tx('chart.undatedValues')}</p>}
+      {!dated && !undated && <p className={small}>{askRowDays ? tx('chart.undatedValues') : tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
       {answers}
       {unread}
-      {answers == null && unread == null && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
+      {answers == null && unread == null && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
       {showCrop && (
