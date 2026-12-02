@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-02
+
+Needs hds-lib ≥ **2.102.0** (peer range raised: 0.78.0 calls `suggestedRowDays({ answered })`, which does not typecheck on
+2.101.x) and data-model ≥ 4.66.0.
+
+### Fixed
+
+- **"Change the day" missing on a dated row** (Mater Fecunda's walk of 0.78.0): when the conversation does not carry her
+  answer items (a session's draft through `readerSession.toDocumentConversation`, or a list that did not read her `sent`
+  child), hds-lib `gridRows` has no day for the row and the control was hidden. A row the contact dated now offers it, her
+  day taken from the row's dated values at the asked box. Its presence never depended on `recorded`, a value already in
+  her record, or `actions.handOver`. Test `[C5b-4]`.
+
 ## [0.78.0] - 2026-12-02
 
 Needs hds-lib ≥ 2.101.0 (unchanged; ≥ 2.102.0 to say the day a changed row would now take) and data-model ≥ 4.66.0.

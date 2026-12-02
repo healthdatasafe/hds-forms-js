@@ -358,7 +358,15 @@ export function ChartReview ({
     if (ref.state !== 'checking' && ref.state !== 'dated') return null;
     const q = conversation.questions.find((x) => x.item.id === ref.questionId) ?? null;
     const g = gridRowList.find((r) => r.question?.item.id === ref.questionId) ?? null;
-    if (q == null || g == null || !q.answerable || q.state !== 'answered' || g.day == null) return null;
+    // a row the contact dated holds her answer, even when the conversation does not carry it (0.78.1)
+    if (q == null || g == null || !q.answerable || (q.state !== 'answered' && g.state !== 'dated')) return null;
+    // her day, from her answer; 0.78.1: else from the row's dated values (a conversation without her answer items, as a
+    // session's draft or a list that did not read her `sent` child, B-2026-12-02 MF walk), at the asked box
+    const datedValue = g.values.find((v) => typeof v.item.content.proposal?.time === 'number' && Number.isInteger(v.item.content.grid?.column));
+    const current = g.day ?? (datedValue != null && g.askedColumn != null
+      ? dayPlus(new Date((datedValue.item.content.proposal.time as number) * 1000).toISOString().slice(0, 10), g.askedColumn - (datedValue.item.content.grid.column as number))
+      : null);
+    if (current == null) return null;
     const sent = g.values.some((v) => handOver?.sent?.has(v.candidateId) === true);
     if (sent || g.values.some((v) => v.writtenEventId != null || isWritten(conversation, v))) {
       return (
@@ -368,7 +376,7 @@ export function ChartReview ({
       );
     }
     const qid = q.item.id;
-    const other = resuggested[qid] != null && resuggested[qid] !== g.day ? resuggested[qid] : null;
+    const other = resuggested[qid] != null && resuggested[qid] !== current ? resuggested[qid] : null;
     const hint = other == null
       ? null
       : {
@@ -392,7 +400,7 @@ export function ChartReview ({
     return (
       <RowDayAsk
         key={`change:${qid}@${q.item.modified}`}
-        rowId={c.id} question={q} name={name} suggestedDay={null} firstRow={ref.row === 1} current={g.day} hint={hint} lang={lang}
+        rowId={c.id} question={q} name={name} suggestedDay={null} firstRow={ref.row === 1} current={current} hint={hint} lang={lang}
         today={todayIs} busy={busy} refusal={refusal}
         source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
         anchor={ref.anchor} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
