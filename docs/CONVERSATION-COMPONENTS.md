@@ -32,6 +32,7 @@ the item's kind and code, never on an app code.
 | 0.78.1 | ≥ 2.102.0 | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.80.0 to 0.80.1 | ≥ 2.104.0 (`progressOf`, `rowMismatchesOf`) | ≥ 4.66.0 (`monthly-limit` 4.67.0, `progress`, `printedDate` and the mismatches 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.81.0 | ≥ 2.108.1 (the first asked row `firstDay` pre-fills, which a row day's source line mirrors) | ≥ 4.66.0 (`printedDate` 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -117,7 +118,8 @@ day: `nextStep(…, { gatingOnly: true })`), then the oldest document's step, a 
 **While the contact works** on the row she just dated, the next row, column or page waiting for its day stays her step.
 From row 2 on, a `which-row-date` suggests the day after the row above ends (`suggestedRowDay`, a wrapper on hds-lib
 `suggestedRowDays` since 0.77.0: only once the row above has her kept day and its last box was read; she checks and
-saves it). Given `conversation` (0.77.0), `QuestionCard` refuses a row day that would not be kept before it is sent
+saves it; 0.81.0: a day pre-filled from the date written in the box says that instead, and row 1's says the first day).
+Given `conversation` (0.77.0), `QuestionCard` refuses a row day that would not be kept before it is sent
 (hds-lib `rowDayRefusal`: after today, overlapping the row above or below) and names a day the contact handed back.
 
 **The order of steps** (`nextStep`, a pure function of the conversation: leaving and coming back shows the same step):
@@ -327,7 +329,11 @@ A row whose day is not placed says so by its state: "the days are being placed" 
 Give the day again" (`day-not-kept`), "has no day. Its values cannot be saved" (`set-aside`). `askRowDays` asks each
 row's day in the row itself: the crop of the asked box, the day pre-filled (hds-lib `suggestedRowDays`; `firstDay`, the
 day of column 1 the host was given, for the first asked row), Save and Skip through `actions.answer`, a day that would
-not be kept said before it is sent; after a save the next row's day is pre-filled at once. Without it, an asked row
+not be kept said before it is sent; after a save the next row's day is pre-filled at once. 0.81.0: a pre-filled day
+says where it comes from (`rowDaySourceOf`, mirroring hds-lib ≥ 2.108.1, which does not say it): the date written in
+the marked box ("Suggested: the date written in the marked box, 9 January", a day and a month, never a year), the first
+day given (only the first asked row of page 1, the rows in order: page, then row, the attachment id breaking a tie;
+before, any row 1), or the day after row n ends; a written date not pre-filled is still said. Without it, an asked row
 says to answer its question in the conversation, as before. **Changing a row's day (0.78.0, with `askRowDays`):** an
 answered row (`checking` or `dated`) offers "Change the day" while no value of it is saved (`writtenEventId`,
 `confirmed`, `corrected`) or sent (`actions.handOver.sent`) and the document is not `done` (`status`, the latest

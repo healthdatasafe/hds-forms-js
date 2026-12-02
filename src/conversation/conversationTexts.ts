@@ -253,6 +253,14 @@ export const CONVERSATION_TEXTS = {
     it: 'Suggerito: il primo giorno indicato per questa tabella. Lo verifichi sulla sua tabella e lo cambi se serve.',
     'pt-BR': 'Sugerido: o primeiro dia informado para este gráfico. Confira no seu gráfico e altere se for preciso.'
   },
+  // 0.81.0 (data-model 4.69.0): a row's day pre-filled from the day and month written in its marked box
+  'row-date.suggestedPrinted': {
+    en: 'Suggested: the date written in the marked box, {printed}. Check it against your chart and change it if needed.',
+    fr: 'Proposé : la date écrite dans la case marquée, le {printed}. Vérifiez-la sur votre tableau et changez-la si besoin.',
+    es: 'Sugerido: la fecha escrita en la casilla marcada, el {printed}. Compruébela en su gráfica y cámbiela si hace falta.',
+    it: 'Suggerito: la data scritta nella casella segnata, il {printed}. La verifichi sulla sua tabella e la cambi se serve.',
+    'pt-BR': 'Sugerido: a data escrita no quadro marcado, {printed}. Confira no seu gráfico e altere se for preciso.'
+  },
   'row-date.notKept': {
     en: '{day} was not kept: it does not fit the dates written on the row, or the rows around it. Give the day again.',
     fr: 'Le {day} n’a pas été retenu : il ne correspond pas aux dates écrites sur la ligne, ou aux lignes autour. Indiquez de nouveau le jour.',
@@ -483,6 +491,14 @@ export const CONVERSATION_TEXTS = {
     es: 'Con el primer día indicado para esta gráfica, la casilla marcada de la {row} sería el {day}.',
     it: 'Con il primo giorno indicato per questa tabella, la casella segnata della {row} sarebbe il {day}.',
     'pt-BR': 'Com o primeiro dia informado para este gráfico, o quadro marcado da {row} seria {day}.'
+  },
+  // 0.81.0: an answered row whose marked box has a date written, its year now given otherwise
+  'chart.rowDayNowPrinted': {
+    en: 'With the date written in its marked box, {printed}, the marked box of {row} would be {day}.',
+    fr: 'Avec la date écrite dans sa case marquée, le {printed}, la case marquée de la {row} serait le {day}.',
+    es: 'Con la fecha escrita en su casilla marcada, el {printed}, la casilla marcada de la {row} sería el {day}.',
+    it: 'Con la data scritta nella sua casella segnata, il {printed}, la casella segnata della {row} sarebbe il {day}.',
+    'pt-BR': 'Com a data escrita no quadro marcado, {printed}, o quadro marcado da {row} seria {day}.'
   },
   'chart.rowDayUse': { en: 'Use {day}', fr: 'Prendre le {day}', es: 'Usar el {day}', it: 'Usa il {day}', 'pt-BR': 'Usar {day}' },
   'chart.rowDayKept': {
