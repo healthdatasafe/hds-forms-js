@@ -752,6 +752,120 @@ describe('[C5] 0.77.0 (data-model 4.66.0, D84): a chart page read in one pass', 
   });
 });
 
+describe('[C5b] 0.78.0: her day of an answered row changed in the row, while nothing of it is sent or saved', () => {
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  const show = (items: any[], a: any, extra: Record<string, any> = {}) => (
+    <conv.ChartReview conversation={of(items)} actions={a} today='2026-11-30' sourceOf={sourceOf} lang='en' contactName='HDS Reader' askRowDays {...extra} />
+  );
+  const undated = (id: string, row: number, column: number) => mucus(id, row, column, '4', { dated: false });
+  /** A value of a row whose box 1 is `start` */
+  const from = (id: string, row: number, column: number, start: string) => value(id, row, column, {
+    itemKey: 'body-vulva-mucus-inspect', type: MUCUS, content: mucusContent('4'), time: Date.parse(start + 'T12:00:00Z') / 1000 + (column - 1) * 86400
+  }, { printedValue: '4' });
+  const dayAt = (q: any, day: string, at: number) => answer(q, 'confirm', { time: Date.parse(day + 'T12:00:00Z') / 1000, timePrecision: 'day' }, at);
+  const setInput = async (input: HTMLInputElement, v: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  const rowIds = (items: any[]) => conv.chartDraftOf(of(items)).rows.map((r) => r.id);
+  const changeOf = (id: string) => container.querySelector<HTMLButtonElement>(`[data-chart-row-change="${id}"]`);
+  const keptOf = (id: string) => container.querySelector(`[data-chart-row-day-kept="${id}"]`);
+  const form = () => container.querySelector('[data-chart-row-change-ask]');
+  /** Row 1 dated 5 to 6 January; row 2 answered 7 January, the contact still placing it */
+  const rows12 = () => {
+    const [q1, q2] = [rowQ(1), rowQ(2)];
+    const d1 = from('d1', 1, 1, '2026-01-05');
+    return { q1, q2, d1, items: [q1, d1, from('d2', 1, 2, '2026-01-05'), dayAnswer(q1, '2026-01-05'), q2, undated('u2', 2, 1), undated('u2b', 2, 2), dayAnswer(q2, '2026-01-07')] };
+  };
+
+  it('[C5b-1] offered on a checking and a dated row; her day pre-filled; an overlap refused; the new day sent as a confirm', async () => {
+    const { q2, items } = rows12();
+    const [r1, r2] = rowIds(items);
+    const a = actions();
+    await render(show(items, a));
+    expect(changeOf(r1)!.textContent).toBe('Change the day');
+    expect(changeOf(r2)!.getAttribute('aria-label')).toBe('Change the day of Row 2');
+    expect(button('Confirm Row 1 at once (2 days)')).not.toBeNull();
+    // row 2's day: hers, pre-filled; not sent again as is; Cancel, no Skip
+    await click(changeOf(r2));
+    const f = form()!;
+    expect(f.getAttribute('data-chart-row-change-ask')).toBe(r2);
+    expect(container.querySelector('[data-chart-row-ask]')).toBeNull();
+    const input = f.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(input.value).toBe('2026-01-07');
+    expect(button('Save', f)!.disabled).toBe(true);
+    expect(button('Skip', f)).toBeNull();
+    await setInput(input, '2026-01-06');
+    await click(button('Save', f));
+    expect(f.querySelector('[data-row-day-refused]')!.getAttribute('data-row-day-refused')).toBe('overlaps-row-above');
+    expect(a.answer).not.toHaveBeenCalled();
+    await setInput(input, '2026-01-08');
+    expect(f.querySelector('[data-row-day-refused]')).toBeNull();
+    await click(button('Save', f));
+    expect(a.answer).toHaveBeenCalledWith(q2.id, { action: 'confirm', time: Date.parse('2026-01-08T12:00:00Z') / 1000, timePrecision: 'day' }, expect.any(Number));
+    expect(form()).toBeNull();
+    // row 1 (dated): its confirm at once is off while she changes its day; Cancel brings it back
+    await click(changeOf(r1));
+    expect(form()!.querySelector<HTMLInputElement>('input')!.value).toBe('2026-01-05');
+    expect(button('Confirm Row 1 at once (2 days)')).toBeNull();
+    await setInput(form()!.querySelector<HTMLInputElement>('input')!, '2026-01-06');
+    await click(button('Save', form()!));
+    expect(form()!.querySelector('[data-row-day-refused="overlaps-row-below"]')).not.toBeNull();
+    await click(button('Cancel', form()!));
+    expect(form()).toBeNull();
+    expect(button('Confirm Row 1 at once (2 days)')).not.toBeNull();
+    expect(a.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('[C5b-2] not offered once a value of the row is saved or sent, after done, without askRowDays or actions', async () => {
+    const { d1, items } = rows12();
+    const [r1, r2] = rowIds(items);
+    const saved = [...items, answer(d1, 'confirm', { candidateIds: ['d1'], written: [{ candidateId: 'd1', eventId: 'w1' }] })];
+    await render(show(saved, actions()));
+    expect(changeOf(r1)).toBeNull();
+    expect(keptOf(r1)!.textContent).toBe('Row 1: its day is kept, values of the row are saved.');
+    expect(changeOf(r2)).not.toBeNull();
+    // D70: a value sent to her by the professional
+    const sent = [...items, answer(d1, 'skip', { candidateIds: ['d1'] })];
+    await render(show(sent, { ...actions(), handOver: { name: 'Ana', sent: new Set(['d1']) } }));
+    expect(changeOf(r1)).toBeNull();
+    expect(keptOf(r1)!.textContent).toBe('Row 1: its day is kept, values of the row were sent to Ana.');
+    expect(changeOf(r2)).not.toBeNull();
+    for (const extra of [{ status: 'done' }, { askRowDays: false }]) {
+      await render(show(items, actions(), extra));
+      expect(container.querySelector('[data-chart-row-change]'), JSON.stringify(extra)).toBeNull();
+      expect(container.querySelector('[data-chart-row-day-kept]')).toBeNull();
+    }
+    await render(show(items, null));
+    expect(container.querySelector('[data-chart-row-change]')).toBeNull();
+  });
+
+  it('[C5b-3] a row whose day no longer follows the row above: the day it would now take, offered, never sent without her tap', async () => {
+    const [q1, q2, q3] = [rowQ(1), rowQ(2), rowQ(3)];
+    // row 2 read on 7 to 8 January; she changed its day to 10 January (the contact has not placed it again yet); row 3 answered 9 January
+    const items = [
+      q1, from('d1', 1, 1, '2026-01-05'), from('d2', 1, 2, '2026-01-05'), dayAnswer(q1, '2026-01-05'),
+      q2, from('e1', 2, 1, '2026-01-07'), from('e2', 2, 2, '2026-01-07'), dayAt(q2, '2026-01-07', 200), dayAt(q2, '2026-01-10', 250),
+      q3, undated('u3', 3, 1), dayAt(q3, '2026-01-09', 210)
+    ];
+    const r3 = rowIds(items)[2];
+    const a = actions();
+    await render(show(items, a));
+    expect(container.querySelector('[data-row-day-now="2026-01-12"]')!.textContent).toBe('The row above now ends on January 11, 2026: the marked box of Row 3 would be January 12, 2026.');
+    expect(a.answer).not.toHaveBeenCalled();
+    await click(changeOf(r3));
+    const input = form()!.querySelector<HTMLInputElement>('input')!;
+    expect(input.value).toBe('2026-01-09');
+    await click(button('Use January 12, 2026', form()!));
+    expect(input.value).toBe('2026-01-12');
+    expect(button('Use January 12, 2026', form()!)).toBeNull();
+    await click(button('Save', form()!));
+    expect(a.answer).toHaveBeenCalledWith(q3.id, { action: 'confirm', time: Date.parse('2026-01-12T12:00:00Z') / 1000, timePrecision: 'day' }, expect.any(Number));
+  });
+});
+
 describe('[HOST] boxAt (0.76.0, D80): the box at a point of the host\'s picture', () => {
   it('[HOST-5] a hit, a miss, another page or attachment; the smallest box wins; a box with no bbox is never hit', () => {
     const q1 = rowQ(1);

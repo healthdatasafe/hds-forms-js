@@ -453,6 +453,37 @@ export const CONVERSATION_TEXTS = {
   'chart.rowSetAside': { en: '{row} has no day. Its values cannot be saved.', fr: '{row} n’a pas de jour. Ses valeurs ne peuvent pas être enregistrées.', es: '{row} no tiene día. Sus valores no se pueden guardar.', it: '{row} non ha un giorno. I suoi valori non possono essere salvati.', 'pt-BR': '{row} não tem dia. Os valores dela não podem ser salvos.' },
   'chart.undatedValues': { en: 'The days of this row are not placed yet: what was read here cannot be saved until they are.', fr: 'Les jours de cette ligne ne sont pas encore placés : ce qui a été lu ici ne peut pas être enregistré d’ici là.', es: 'Los días de esta fila aún no están colocados: lo leído aquí no se puede guardar hasta entonces.', it: 'I giorni di questa riga non sono ancora collocati: ciò che è stato letto qui non può essere salvato fino ad allora.', 'pt-BR': 'Os dias desta linha ainda não foram posicionados: o que foi lido aqui não pode ser salvo até lá.' },
   'chart.rowDayLabel': { en: 'The day of the marked box of {row}', fr: 'Le jour de la case marquée de la {row}', es: 'El día de la casilla marcada de la {row}', it: 'Il giorno della casella segnata della {row}', 'pt-BR': 'O dia do quadro marcado da {row}' },
+  // 0.78.0: her day of an answered row, changed in the row while nothing of it is sent or saved
+  'chart.rowDayChange': { en: 'Change the day of {row}', fr: 'Changer le jour de la {row}', es: 'Cambiar el día de la {row}', it: 'Cambia il giorno della {row}', 'pt-BR': 'Alterar o dia da {row}' },
+  'chart.rowDayNowAfter': {
+    en: 'The row above now ends on {end}: the marked box of {row} would be {day}.',
+    fr: 'La ligne du dessus finit maintenant le {end} : la case marquée de la {row} serait le {day}.',
+    es: 'La fila de arriba termina ahora el {end}: la casilla marcada de la {row} sería el {day}.',
+    it: 'La riga sopra ora finisce il {end}: la casella segnata della {row} sarebbe il {day}.',
+    'pt-BR': 'A linha de cima agora termina em {end}: o quadro marcado da {row} seria {day}.'
+  },
+  'chart.rowDayNowFirst': {
+    en: 'With the first day given for this chart, the marked box of {row} would be {day}.',
+    fr: 'Avec le premier jour indiqué pour ce tableau, la case marquée de la {row} serait le {day}.',
+    es: 'Con el primer día indicado para esta gráfica, la casilla marcada de la {row} sería el {day}.',
+    it: 'Con il primo giorno indicato per questa tabella, la casella segnata della {row} sarebbe il {day}.',
+    'pt-BR': 'Com o primeiro dia informado para este gráfico, o quadro marcado da {row} seria {day}.'
+  },
+  'chart.rowDayUse': { en: 'Use {day}', fr: 'Prendre le {day}', es: 'Usar el {day}', it: 'Usa il {day}', 'pt-BR': 'Usar {day}' },
+  'chart.rowDayKept': {
+    en: '{row}: its day is kept, values of the row are saved.',
+    fr: '{row} : son jour est gardé, des valeurs de la ligne sont enregistrées.',
+    es: '{row}: su día se conserva, hay valores de la fila guardados.',
+    it: '{row}: il suo giorno resta, alcuni valori della riga sono salvati.',
+    'pt-BR': '{row}: o dia dela fica, há valores da linha salvos.'
+  },
+  'chart.rowDayKeptSent': {
+    en: '{row}: its day is kept, values of the row were sent to {name}.',
+    fr: '{row} : son jour est gardé, des valeurs de la ligne ont été envoyées à {name}.',
+    es: '{row}: su día se conserva, se enviaron valores de la fila a {name}.',
+    it: '{row}: il suo giorno resta, alcuni valori della riga sono stati inviati a {name}.',
+    'pt-BR': '{row}: o dia dela fica, valores da linha foram enviados para {name}.'
+  },
   // D70: a professional checks a chart read for a person and sends the values to her (`actions.handOver`)
   'handOver.line': { en: 'What you check here is sent to {name}, who saves it in one tap. Nothing is saved on your account.', fr: 'Ce que vous vérifiez ici est envoyé à {name}, qui l’enregistre d’un geste. Rien n’est enregistré sur votre compte.', es: 'Lo que compruebe aquí se envía a {name}, que lo guarda con un toque. No se guarda nada en su cuenta.', it: 'Ciò che verifica qui viene inviato a {name}, che lo salva con un tocco. Nulla viene salvato sul suo account.', 'pt-BR': 'O que você conferir aqui é enviado para {name}, que salva com um toque. Nada é salvo na sua conta.' },
   'handOver.send': { en: 'Send to {name}', fr: 'Envoyer à {name}', es: 'Enviar a {name}', it: 'Invia a {name}', 'pt-BR': 'Enviar para {name}' },

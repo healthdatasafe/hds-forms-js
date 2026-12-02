@@ -11,7 +11,7 @@ import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
 import { dayText, dayToTime, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
-import { shownAtOf } from './rowBlock';
+import { isWritten, shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { btn, card, cx, muted, small } from './ui';
 
@@ -74,7 +74,10 @@ export interface ChartReviewProps {
    * 0.77.0 (data-model 4.66.0, D84): each row's day asked in the row itself, under it: the crop of the asked box, the day
    * pre-filled when it can be deduced (hds-lib `suggestedRowDays`), "Save" and "Skip", answered through `actions.answer`.
    * A day that would not be kept is said before it is sent (hds-lib `rowDayRefusal`). Default false: the row says to
-   * answer its question in the conversation.
+   * answer its question in the conversation. 0.78.0: an answered row (`checking`, `dated`) offers "Change the day" while
+   * no value of it is sent or saved and the document is not `done` (`status`): her day pre-filled, checked the same way,
+   * sent as a new `confirm` (the contact re-proposes the row's values on the new days); with the day the row would now
+   * take when the row above changed (hds-lib ≥ 2.102.0 `suggestedRowDays({ answered })`).
    */
   askRowDays?: boolean;
   /**
@@ -82,6 +85,11 @@ export interface ChartReviewProps {
    * first page, never sent without her tap
    */
   firstDay?: string | null;
+  /**
+   * 0.78.0: the latest `task-status` of the document (`hds.status`, R4; null before the first). With `done`, no row's day
+   * is changed any more (`askRowDays`).
+   */
+  status?: string | null;
 }
 
 /** A selected box and what a host needs to follow it (0.76.0, D80) */
@@ -100,6 +108,11 @@ type Selected = ChartSelection;
 
 const MEANWHILE = new Set(['changed-since-shown', 'answered', 'replaced', 'unknown-candidate']);
 const CONFIRMABLE = new Set(['clear', 'check']);
+
+/** `day` moved by `n` days, `YYYY-MM-DD` */
+function dayPlus (day: string, n: number): string {
+  return new Date(Date.parse(day + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+}
 
 function localToday (): string {
   const d = new Date();
@@ -130,9 +143,11 @@ function refusalText (reason: string, contactName: string | undefined): string {
 export function ChartReview ({
   conversation, actions, recorded = [], dayOf, today, sourceOf, loadPdfJs, pdfOptions, columns = 7, lang, contactName,
   onEnterDay, onReplace, streamOf, className, selected: selectedProp, onSelect, showCrop = true, renderDayPanel,
-  askRowDays = false, firstDay = null
+  askRowDays = false, firstDay = null, status = null
 }: ChartReviewProps) {
   const [ownSelected, setOwnSelected] = useState<Selected | null>(null);
+  // 0.78.0: the answered row whose day she is changing
+  const [changingRow, setChangingRow] = useState<string | null>(null);
   // 0.76.0 (D80): controlled by the host when it passes `selected` (null included)
   const controlled = selectedProp !== undefined;
   const selected: Selected | null = controlled ? selectedProp : ownSelected;
@@ -329,6 +344,73 @@ export function ChartReview ({
     );
   };
 
+  // 0.78.0 (askRowDays): the rows as hds-lib reads them, and the day an answered row would now take (2.102.0 `answered`)
+  const gridRowList = askRowDays ? cmcConversation.gridRows(conversation) : [];
+  const resuggested = askRowDays ? cmcConversation.suggestedRowDays(conversation, { today: todayIs, firstDay, answered: true }) : {};
+  const firstAsked = gridRowList.find((r) => r.question != null) ?? null;
+
+  /**
+   * 0.78.0 (askRowDays): her day of an answered row (`checking`, `dated`) changed in the row, sent as a new `confirm`, while
+   * nothing of the row is sent or saved and the document is not `done`; once a value is, a line says its day is kept
+   */
+  const rowChange = (c: ChartCycle<any>, ref: ChartRowRef, name: string): ReactNode => {
+    if (!askRowDays || actions == null || ref.questionId == null || status === 'done') return null;
+    if (ref.state !== 'checking' && ref.state !== 'dated') return null;
+    const q = conversation.questions.find((x) => x.item.id === ref.questionId) ?? null;
+    const g = gridRowList.find((r) => r.question?.item.id === ref.questionId) ?? null;
+    if (q == null || g == null || !q.answerable || q.state !== 'answered' || g.day == null) return null;
+    const sent = g.values.some((v) => handOver?.sent?.has(v.candidateId) === true);
+    if (sent || g.values.some((v) => v.writtenEventId != null || isWritten(conversation, v))) {
+      return (
+        <p className={cx(small, 'mt-1')} data-chart-row-day-kept={c.id}>
+          {sent ? tx('chart.rowDayKeptSent', { row: name, name: who }) : tx('chart.rowDayKept', { row: name })}
+        </p>
+      );
+    }
+    const qid = q.item.id;
+    const other = resuggested[qid] != null && resuggested[qid] !== g.day ? resuggested[qid] : null;
+    const hint = other == null
+      ? null
+      : {
+          day: other,
+          text: g === firstAsked && firstDay != null
+            ? tx('chart.rowDayNowFirst', { row: name, day: dayText(other, lang) })
+            : tx('chart.rowDayNowAfter', { row: name, end: dayText(dayPlus(other, -(g.askedColumn ?? 1)), lang), day: dayText(other, lang) })
+        };
+    if (changingRow !== c.id) {
+      return (
+        <div className='mt-1'>
+          {hint != null && <p className={small} data-row-day-now={hint.day}>{hint.text}</p>}
+          <button type='button' className={btn.link} disabled={busy} aria-label={tx('chart.rowDayChange', { row: name })} data-chart-row-change={c.id} onClick={() => setChangingRow(c.id)}>
+            {tx('row-date.change')}
+          </button>
+        </div>
+      );
+    }
+    const at = shownAtKey(`q:${qid}@${q.item.modified}`);
+    const refusal = refused[qid] != null ? refusalText(refused[qid], contactName) : null;
+    return (
+      <RowDayAsk
+        key={`change:${qid}@${q.item.modified}`}
+        rowId={c.id} question={q} name={name} suggestedDay={null} firstRow={ref.row === 1} current={g.day} hint={hint} lang={lang}
+        today={todayIs} busy={busy} refusal={refusal}
+        source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
+        anchor={ref.anchor} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
+        check={(day) => {
+          const why = cmcConversation.rowDayRefusal(conversation, qid, day, todayIs);
+          return why === 'unknown-question' ? null : why;
+        }}
+        onSave={async (day) => {
+          // the same answer as the first: the contact re-proposes the row's values on the new days
+          const ok = await run([qid], () => actions.answer(qid, { action: 'confirm', time: dayToTime(day), timePrecision: 'day' }, at));
+          if (ok) setChangingRow(null);
+          return ok;
+        }}
+        onCancel={() => setChangingRow(null)}
+      />
+    );
+  };
+
   /** 0.77.0 (4.66.0): a row whose day is not placed, by its state; else its confirm at once */
   const rowConfirm = (c: ChartCycle<any>): ReactNode => {
     if (c.row == null) return null;
@@ -340,8 +422,9 @@ export function ChartReview ({
     if (ref.state === 'day-not-kept') {
       return <>{line('day-not-kept', tx('chart.rowNotKept', { row: name, day: ref.notKeptDay != null ? dayText(ref.notKeptDay, lang) : '' }))}{rowAsk(c, ref, name)}</>;
     }
+    const change = rowChange(c, ref, name);
     if (c.startDate == null) {
-      if (ref.state === 'checking') return line('checking', contactName ? tx('chart.rowChecking', { row: name, name: contactName }) : tx('chart.rowCheckingNoName', { row: name }));
+      if (ref.state === 'checking') return <>{line('checking', contactName ? tx('chart.rowChecking', { row: name, name: contactName }) : tx('chart.rowCheckingNoName', { row: name }))}{change}</>;
       const ask = ref.state === 'asked' ? rowAsk(c, ref, name) : null;
       if (ask != null) return <>{line('asked', tx('chart.rowAsked', { row: name }))}{ask}</>;
       return <p className={cx(small, 'mt-1')} data-chart-row-undated={c.id}>{tx('chart.rowUndated', { row: name })}</p>;
@@ -355,12 +438,14 @@ export function ChartReview ({
         return pv != null && pv.state === 'open' && CONFIRMABLE.has(pv.item.content.status) && typeof pv.item.content.proposal?.time === 'number';
       });
     });
-    if (eligible.length === 0 || actions == null) return null;
+    // 0.78.0: no row confirmed at once while she changes its day
+    if (eligible.length === 0 || actions == null || changingRow === c.id) return change;
     const ids = eligible.flatMap((d) => refOf(d)!.candidateIds);
     const n = eligible.length;
     if (rowOpen !== c.id) {
       return (
         <div className='mt-1'>
+          {change}
           <button type='button' className={btn.outline} disabled={!can} data-chart-row-confirm={c.id} onClick={() => setRowOpen(c.id)}>
             {handOver != null
               ? (n === 1 ? tx('handOver.rowSendOne', { row: name, name: who }) : tx('handOver.rowSend', { row: name, n, name: who }))
@@ -446,22 +531,33 @@ interface RowDayAskProps {
   /** Why the day would not be kept (hds-lib `rowDayRefusal`), null when it can be sent */
   check: (day: string) => cmcConversation.RowDayRefusal | null;
   onSave: (day: string) => Promise<boolean>;
-  onSkip: () => Promise<boolean>;
+  /** Skip, while the row is asked */
+  onSkip?: () => Promise<boolean>;
+  /** 0.78.0, a change of her day: the day she gave (pre-filled, not sent again), and Cancel instead of Skip */
+  current?: string | null;
+  onCancel?: () => void;
+  /** 0.78.0: the day the row would now take (the row above changed), offered, never sent without her tap */
+  hint?: { day: string; text: string } | null;
+  lang?: string;
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A row's day asked in the row (0.77.0, askRowDays): the crop of its asked box, the day pre-filled, Save, Skip */
-function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy, refusal, source, anchor, loadPdfJs, pdfOptions, check, onSave, onSkip }: RowDayAskProps) {
-  const [typed, setTyped] = useState<string | null>(null);
+/**
+ * A row's day asked in the row (0.77.0, askRowDays): the crop of its asked box, the day pre-filled, Save, Skip. 0.78.0:
+ * with `current`, her day of an answered row changed (Save, Cancel)
+ */
+function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy, refusal, source, anchor, loadPdfJs, pdfOptions, check, onSave, onSkip, current = null, onCancel, hint = null, lang }: RowDayAskProps) {
+  const [typed, setTyped] = useState<string | null>(current);
   const [why, setWhy] = useState<cmcConversation.RowDayRefusal | null>(null);
   const dayId = useId();
   const day = typed ?? suggestedDay ?? '';
   const prefilled = typed == null && suggestedDay != null;
   const can = question.answerable && !busy;
   const whole = ISO_DAY.test(day) && day >= '1900';
+  const changing = current != null;
   return (
-    <div className={cx(card, 'mt-2 space-y-2')} data-chart-row-ask={rowId}>
+    <div className={cx(card, 'mt-2 space-y-2')} {...(changing ? { 'data-chart-row-change-ask': rowId } : { 'data-chart-row-ask': rowId })}>
       {anchor != null && (
         <AnchoredDocumentView
           source={source}
@@ -479,7 +575,7 @@ function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy
           className='h-11 rounded-md border border-gray-300 bg-white px-2 text-sm dark:border-gray-600 dark:bg-gray-800'
         />
         <button
-          type='button' className={btn.primary} disabled={!can || !whole}
+          type='button' className={btn.primary} disabled={!can || !whole || (changing && day === current)}
           onClick={() => {
             const refused = check(day);
             setWhy(refused);
@@ -488,8 +584,18 @@ function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy
         >
           {tx('save')}
         </button>
-        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { onSkip(); }}>{tx('skip')}</button>
+        {onCancel != null
+          ? <button type='button' className={btn.ghost} disabled={busy} onClick={onCancel}>{tx('cancel')}</button>
+          : onSkip != null && <button type='button' className={btn.ghost} disabled={!can} onClick={() => { onSkip(); }}>{tx('skip')}</button>}
       </div>
+      {hint != null && (
+        <div className='flex flex-wrap items-center gap-2'>
+          <p className={small} data-row-day-now={hint.day}>{hint.text}</p>
+          {day !== hint.day && (
+            <button type='button' className={btn.outline} disabled={busy} onClick={() => { setTyped(hint.day); setWhy(null); }}>{tx('chart.rowDayUse', { day: dayText(hint.day, lang) })}</button>
+          )}
+        </div>
+      )}
       {prefilled && (
         <p className={small} data-row-day-suggested={suggestedDay}>
           {firstRow ? tx('row-date.suggestedFirst') : tx('row-date.suggested', { n: Number((question.item.content.grid ?? question.item.content.context?.grid)?.row) - 1 })}
