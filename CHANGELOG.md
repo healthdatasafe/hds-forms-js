@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-02
+
+Needs hds-lib ≥ **2.104.0** (peer range raised: `progressOf` and `rowMismatchesOf` are called) and data-model ≥ 4.66.0;
+the codes and fields come from data-model 4.67.0 and 4.69.0 (plan 128 C-8, C-9). In en, fr, es, it and pt-BR.
+
+### Added
+
+- **The hold `monthly-limit`** (data-model 4.67.0, hds-lib `HOLD_CODES.MONTHLY_LIMIT`): `ContactWorkingIndicator` says
+  "This month’s reading allowance is used up: it will be read once it renews, next month." No day or hour promised.
+- **A reading's progress** (C-9, `task-status.progress`): `TaskStatusLine` takes `progress?` (the alert's `hds.progress`),
+  read with hds-lib `progressOf` (with `reading` only): "Being read · 12 rows found", "Being read · 3 of 12 rows read".
+  An unknown step, or a count that is none, says nothing more (R8). `DocumentConversationCard` passes its alert's.
+  `readingProgressText(progress)`.
+- **A written date that disagrees** (C-8): on a handed-back `which-row-date`, `QuestionCard` (with `conversation`) lists
+  hds-lib `rowMismatchesOf`, only while the voided answer is her latest: "Box 4: the date written says 12 March, but
+  with the day given it falls on 5 March 2026." A kept row's `not-read` box with `mismatch` says "The date written says
+  12 March, but the day is 9 March 2026." in `DocumentConversationCard` and `ChartReview`. `boxMismatchText`,
+  `rowMismatchText`.
+- **The day and month written in the asked box** (C-8, `which-row-date` `context.printedDate`): a hint "Written in the
+  marked box: 12 March." Never a year, nothing pre-filled from it (D65). `printedDateText`.
+- Tests `[F80-1]` to `[F80-8]`.
+
 ## [0.79.0] - 2026-12-02
 
 Needs hds-lib ≥ 2.102.0 (unchanged) and data-model ≥ 4.66.0; the two new codes come from data-model 4.69.0 and 4.70.0

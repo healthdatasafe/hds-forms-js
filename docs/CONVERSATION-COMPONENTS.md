@@ -28,9 +28,10 @@ the item's kind and code, never on an app code.
 | 0.56.0 to 0.62.0 | ≥ 2.74.0 | ≥ 4.39.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.72.0 | ≥ 2.92.0 | ≥ 4.63.0 (a delegate's confirm), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.77.0 | ≥ 2.101.0 | ≥ 4.66.0 (a dated grid read in one pass), and hds-feminine-cycle-ui ≥ 0.18.0 |
-| 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
-| 0.78.1 | ≥ 2.102.0 | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.78.0 | ≥ 2.101.0 (≥ 2.102.0 for the day a changed row would now take) | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.78.1 | ≥ 2.102.0 | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.80.0 | ≥ 2.104.0 (`progressOf`, `rowMismatchesOf`) | ≥ 4.66.0 (`monthly-limit` 4.67.0, `progress`, `printedDate` and the mismatches 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -381,7 +382,8 @@ deprecated.
 - `TaskStatusLine({ status, errorCode, counts, contactName, sinceS })`: "Waiting for your answers · 5 values, 1 question",
   "Being read · 1:05" while in progress with `sinceS`, then "Reading started · no news for 12 min",
   "Done", "Could not be read" + the error (`no-attachment`, `write-failed`, `reading-failed`, else a generic text).
-  `role=status`.
+  `role=status`. 0.80.0: `progress?` (the alert's `hds.progress`, data-model 4.69.0, read with hds-lib `progressOf`):
+  "Being read · 3 of 12 rows read", "Being read · 12 rows found"; an unknown step says nothing more.
 - `NoticeBubble({ code, contactName, timeText?, bubbleClassName? })`: `ready`, `no-result-found`,
   `several-sampling-dates`, `typed-text-not-read`, `note-not-read`; any other code a generic text. Never text from the
   contact (R6, R12).

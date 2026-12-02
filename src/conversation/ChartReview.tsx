@@ -9,7 +9,7 @@ import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent,
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
-import { dayText, dayToTime, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
+import { boxMismatchText, dayText, dayToTime, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
 import { isWritten, shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
@@ -772,7 +772,10 @@ function DayDetail ({
             );
           })}
           {notReadPvs.map((pv) => (
-            <li key={pv.candidateId} className='text-sm' data-candidate={pv.candidateId}>{tx('chart.notReadLine', { line: lineText(pv.item.content) })}</li>
+            <li key={pv.candidateId} className='text-sm' data-candidate={pv.candidateId}>
+              {tx('chart.notReadLine', { line: lineText(pv.item.content) })}
+              {boxMismatchText(pv.item.content) != null && <span className='block text-xs font-medium text-amber-700 dark:text-amber-400' data-box-mismatch=''>{boxMismatchText(pv.item.content)}</span>}
+            </li>
           ))}
         </ul>
       </div>

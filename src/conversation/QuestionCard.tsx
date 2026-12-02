@@ -3,7 +3,7 @@ import { cmcConversation } from 'hds-lib';
 import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource, type AnchoredDocumentStatus } from './AnchoredDocumentView';
 import type { PdfJsLike } from './pdfjs';
-import { dayText, dayToTime, lineText, optionLabel, questionText, tx } from './labels';
+import { dayText, dayToTime, lineText, optionLabel, printedDateText, questionText, rowMismatchText, tx } from './labels';
 import type { ConversationTextKey } from './conversationTexts';
 import { questionAnswerText } from './answers';
 import { anchorOn } from './rowBlock';
@@ -140,6 +140,14 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
   const rowQuestion = question.code === 'which-row-date';
   const gridRow = rowQuestion && conversation != null ? cmcConversation.gridRows(conversation).find((r) => r.question?.item.id === question.item.id) ?? null : null;
   const notKeptDay = gridRow?.state === 'day-not-kept' ? gridRow.notKeptDay : null;
+  // 0.80.0 (data-model 4.69.0, C-8): the date written in the box, a day and a month (never a year: D65); and, handed back,
+  // the boxes whose written date disagrees with the day she gave (only while that voided answer is her latest)
+  const printedDay = rowQuestion ? printedDateText(c.context?.printedDate, locale) : null;
+  const mismatches = rowQuestion && conversation != null
+    ? cmcConversation.rowMismatchesOf(conversation, question.item.id)
+      .map((m) => ({ column: m.column, text: rowMismatchText(m, locale) }))
+      .filter((m): m is { column: number; text: string } => m.text != null)
+    : [];
   const [refusal, setRefusal] = useState<cmcConversation.RowDayRefusal | null>(null);
   const suggestion = rowQuestion && !typed && suggestedDay != null && isRowDay(suggestedDay) && suggestedDay !== notKeptDay ? suggestedDay : null;
   const rowDay = suggestion ?? otherDay;
@@ -251,6 +259,12 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
           {notKeptDay != null && (
             <p className={cx(small, 'w-full')} data-row-day-not-kept={notKeptDay}>{tx('row-date.notKept', { day: dayText(notKeptDay, locale) })}</p>
           )}
+          {mismatches.length > 0 && (
+            <ul className='w-full space-y-0.5 text-sm text-amber-700 dark:text-amber-400' data-row-mismatches=''>
+              {mismatches.map((m) => <li key={m.column} data-row-mismatch={m.column}>{m.text}</li>)}
+            </ul>
+          )}
+          {printedDay != null && <p className={cx(small, 'w-full')} data-row-printed-date=''>{tx('row-date.printed', { printed: printedDay })}</p>}
           {refusal != null && (
             <p className='w-full text-sm text-red-700 dark:text-red-400' role='alert' data-row-day-refused={refusal}>{tx(`row-date.refused.${refusal}` as ConversationTextKey)}</p>
           )}
