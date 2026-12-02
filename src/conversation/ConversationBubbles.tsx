@@ -29,7 +29,7 @@ export interface TaskStatusLineProps {
 }
 
 const CONTACT_STATUS = new Set(['waiting', 'awaiting-answers']);
-const CONTACT_ERRORS = new Set(['no-attachment', 'reading-failed', 'write-failed']);
+const CONTACT_ERRORS = new Set(['no-attachment', 'reading-failed', 'write-failed', 'not-accepted']);
 
 /** The state of the work as the contact's app says it (its own work, her name) */
 function contactStatusText (status: string | null | undefined, name: string): string {

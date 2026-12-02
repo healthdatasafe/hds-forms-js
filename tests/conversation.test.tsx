@@ -476,6 +476,20 @@ describe('[CONV-UI] bubbles and texts', () => {
     }
     lang = 'en';
   });
+  it('data-model 4.69.0 and 4.70.0: the error not-accepted and the notice picture-too-small have their own words, no size, no kind', () => {
+    for (const l of ['en', 'fr', 'es', 'it', 'pt-BR']) {
+      lang = l;
+      const small = conv.noticeText('picture-too-small', 'Dr Test');
+      expect(small, l).not.toBe(conv.noticeText('x-acme-hello', 'Dr Test'));
+      expect(small, l).toContain('Dr Test');
+      expect(small, l).not.toMatch(/\d|chart|graphique|gráfico|grafico/i);
+      const refused = conv.errorText('not-accepted', 'Dr Test');
+      expect(refused, l).not.toBe(conv.errorText('x-acme-later', 'Dr Test'));
+      expect(refused, l).not.toBe(conv.errorText('no-attachment', 'Dr Test'));
+      expect(refused, l).toContain('Dr Test');
+    }
+    lang = 'en';
+  });
   it('isWorking: received and reading (and an unknown status, R8) are work in progress; the rest, or a stale one, is not', () => {
     const at = (status: string, time = 1000) => ({ hds: { kind: 'task-status', status }, time });
     for (const s of ['received', 'reading', 'something-new']) expect(conv.isWorking(at(s), 1060), s).toBe(true);

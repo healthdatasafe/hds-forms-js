@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-02
+
+Needs hds-lib ≥ 2.102.0 (unchanged) and data-model ≥ 4.66.0; the two new codes come from data-model 4.69.0 and 4.70.0
+(plan 128). Texts only, no component change.
+
+### Added
+
+- **The error `not-accepted`** (data-model 4.69.0): a document the contact is set never to read. Her text ("does not
+  accept this document … sharing it again does not change that") and the contact's own, in en, fr, es, it and pt-BR,
+  instead of the generic "could not finish". Before, the engine sent `no-attachment` ("has no file … can read").
+- **The notice `picture-too-small`** (data-model 4.70.0): the picture is too small to read; add the original, larger
+  picture as a new document. No size and no kind of document said. Test `[CNV] … not-accepted and picture-too-small`.
+
 ## [0.78.1] - 2026-12-02
 
 Needs hds-lib ≥ **2.102.0** (peer range raised: 0.78.0 calls `suggestedRowDays({ answered })`, which does not typecheck on

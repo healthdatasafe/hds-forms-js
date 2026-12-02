@@ -28,6 +28,7 @@ the item's kind and code, never on an app code.
 | 0.56.0 to 0.62.0 | ≥ 2.74.0 | ≥ 4.39.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.72.0 | ≥ 2.92.0 | ≥ 4.63.0 (a delegate's confirm), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.77.0 | ≥ 2.101.0 | ≥ 4.66.0 (a dated grid read in one pass), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.78.1 | ≥ 2.102.0 | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.78.0 | ≥ 2.101.0 (≥ 2.102.0 for the day a changed row would now take) | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 
