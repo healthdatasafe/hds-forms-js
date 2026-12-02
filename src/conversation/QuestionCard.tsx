@@ -264,13 +264,18 @@ export function QuestionCard ({ question, about, contactName, sourceOf, busy = f
               {mismatches.map((m) => <li key={m.column} data-row-mismatch={m.column}>{m.text}</li>)}
             </ul>
           )}
-          {printedDay != null && <p className={cx(small, 'w-full')} data-row-printed-date=''>{tx('row-date.printed', { printed: printedDay })}</p>}
+          {printedDay != null && suggestion == null && <p className={cx(small, 'w-full')} data-row-printed-date=''>{tx('row-date.printed', { printed: printedDay })}</p>}
           {refusal != null && (
             <p className='w-full text-sm text-red-700 dark:text-red-400' role='alert' data-row-day-refused={refusal}>{tx(`row-date.refused.${refusal}` as ConversationTextKey)}</p>
           )}
           {suggestion != null && (
             <p className={cx(small, 'w-full')} data-row-day-suggested={suggestion}>
-              {tx('row-date.suggested', { n: Number((c.grid ?? c.context?.grid)?.row) - 1 })}
+              {/* 0.81.0: by its source (hds-lib: the date written in the box wins; row 1 has no row above, only a first day) */}
+              {printedDay != null
+                ? tx('row-date.suggestedPrinted', { printed: printedDay })
+                : Number((c.grid ?? c.context?.grid)?.row) === 1
+                  ? tx('row-date.suggestedFirst')
+                  : tx('row-date.suggested', { n: Number((c.grid ?? c.context?.grid)?.row) - 1 })}
             </p>
           )}
           {['which-specimen', 'which-unit', 'which-analyte', 'is-fasting', 'which-document-kind'].includes(question.code) && (

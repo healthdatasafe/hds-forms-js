@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-02
+
+Needs hds-lib ≥ **2.108.1** (peer range raised: the line that explains a row's pre-filled day mirrors its rule for the
+first asked row) and data-model ≥ 4.66.0 (`printedDate` 4.69.0, plan 128 C-8). In en, fr, es, it and pt-BR.
+
+### Changed
+
+- **A row's pre-filled day says where it comes from** (`ChartReview` with `askRowDays`, and `QuestionCard`): the date
+  written in its marked box, "Suggested: the date written in the marked box, January 9. Check it against your chart…"
+  (a day and a month, never a year; new key `row-date.suggestedPrinted`); the first day given for the chart; or the day
+  after row n ends. Before, a day pre-filled from the written date said "the day after row n ends"; in `ChartReview` any
+  row 1 said "the first day given", in `QuestionCard` "the day after row 0 ends". A written date that is not pre-filled is still said ("Written in the marked box: …").
+- **The first day given goes with the first asked row of page 1**, the rows in order (page, then row, the attachment id
+  breaking a tie), as hds-lib 2.108.1 pre-fills it: so the row-day line (before: `row === 1`, wrong for row 1 of page 2
+  and for a first asked row 2) and the "day it would now take" line of an answered row (before: the first asked row of
+  the attachment whose id sorts first, on any page). That line also says a written date when it is the source (new key
+  `chart.rowDayNowPrinted`).
+- `rowDaySourceOf(conversation, questionId, firstDay?)` (exported): `printed`, `first-day` or `after-row`. hds-lib does not
+  say which rule gave a day, so this mirrors its order; it does not say whether a day is pre-filled. Tests `[F81-1]` to
+  `[F81-4]`.
+
+### Other
+
 - Lint: the React Compiler rule `immutability` is back on (B-2026-12-01-4). `QuestionnaireBuilder` edits the
   Questionnaire it is given in place by design; the file says so and is exempt. No code change.
 

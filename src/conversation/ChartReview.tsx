@@ -9,8 +9,9 @@ import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent,
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
-import { boxMismatchText, dayText, dayToTime, frequencyMissing, itemLabel, lineText, proposalText, tx } from './labels';
+import { boxMismatchText, dayText, dayToTime, frequencyMissing, itemLabel, lineText, printedDateText, proposalText, tx } from './labels';
 import type { RowBlock } from './rowBlock';
+import { rowDaySourceOf, type RowDaySource } from './rowDaySuggestion';
 import { isWritten, shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { btn, card, cx, muted, small } from './ui';
@@ -329,7 +330,7 @@ export function ChartReview ({
     return (
       <RowDayAsk
         key={`${qid}@${q.item.modified}`}
-        rowId={c.id} question={q} name={name} suggestedDay={ref.suggestedDay} firstRow={ref.row === 1}
+        rowId={c.id} question={q} name={name} suggestedDay={ref.suggestedDay} daySource={rowDaySourceOf(conversation, qid, firstDay)}
         today={todayIs} busy={busy} refusal={refusal}
         source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
         anchor={ref.anchor} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
@@ -347,7 +348,6 @@ export function ChartReview ({
   // 0.78.0 (askRowDays): the rows as hds-lib reads them, and the day an answered row would now take (2.102.0 `answered`)
   const gridRowList = askRowDays ? cmcConversation.gridRows(conversation) : [];
   const resuggested = askRowDays ? cmcConversation.suggestedRowDays(conversation, { today: todayIs, firstDay, answered: true }) : {};
-  const firstAsked = gridRowList.find((r) => r.question != null) ?? null;
 
   /**
    * 0.78.0 (askRowDays): her day of an answered row (`checking`, `dated`) changed in the row, sent as a new `confirm`, while
@@ -377,13 +377,18 @@ export function ChartReview ({
     }
     const qid = q.item.id;
     const other = resuggested[qid] != null && resuggested[qid] !== current ? resuggested[qid] : null;
+    // 0.81.0: said by where the day comes from, as hds-lib ≥ 2.108.1 takes it (the first asked row of page 1, not row 1)
+    const daySource = rowDaySourceOf(conversation, qid, firstDay);
+    const printed = daySource?.kind === 'printed' ? printedDateText(daySource.printed, lang) : null;
     const hint = other == null
       ? null
       : {
           day: other,
-          text: g === firstAsked && firstDay != null
-            ? tx('chart.rowDayNowFirst', { row: name, day: dayText(other, lang) })
-            : tx('chart.rowDayNowAfter', { row: name, end: dayText(dayPlus(other, -(g.askedColumn ?? 1)), lang), day: dayText(other, lang) })
+          text: printed != null
+            ? tx('chart.rowDayNowPrinted', { row: name, printed, day: dayText(other, lang) })
+            : daySource?.kind === 'first-day'
+              ? tx('chart.rowDayNowFirst', { row: name, day: dayText(other, lang) })
+              : tx('chart.rowDayNowAfter', { row: name, end: dayText(dayPlus(other, -(g.askedColumn ?? 1)), lang), day: dayText(other, lang) })
         };
     if (changingRow !== c.id) {
       return (
@@ -400,7 +405,7 @@ export function ChartReview ({
     return (
       <RowDayAsk
         key={`change:${qid}@${q.item.modified}`}
-        rowId={c.id} question={q} name={name} suggestedDay={null} firstRow={ref.row === 1} current={current} hint={hint} lang={lang}
+        rowId={c.id} question={q} name={name} suggestedDay={null} daySource={daySource} current={current} hint={hint} lang={lang}
         today={todayIs} busy={busy} refusal={refusal}
         source={sourceOf(ref.anchor?.attachmentId ?? ref.attachmentId ?? undefined)}
         anchor={ref.anchor} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
@@ -526,8 +531,11 @@ interface RowDayAskProps {
   name: string;
   /** The day pre-filled, never sent without her tap */
   suggestedDay: string | null;
-  /** Row 1: a pre-filled day is the chart's first day, not the day after a row above */
-  firstRow: boolean;
+  /**
+   * 0.81.0: where a pre-filled day comes from (`rowDaySourceOf`): the date written in the marked box, the chart's first
+   * day (the first asked row of page 1 only), or the day after the row above ends
+   */
+  daySource: RowDaySource | null;
   today: string;
   busy: boolean;
   /** Why the last answer was not saved, in words */
@@ -555,12 +563,19 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
  * A row's day asked in the row (0.77.0, askRowDays): the crop of its asked box, the day pre-filled, Save, Skip. 0.78.0:
  * with `current`, her day of an answered row changed (Save, Cancel)
  */
-function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy, refusal, source, anchor, loadPdfJs, pdfOptions, check, onSave, onSkip, current = null, onCancel, hint = null, lang }: RowDayAskProps) {
+function RowDayAsk ({ rowId, question, name, suggestedDay, daySource, today, busy, refusal, source, anchor, loadPdfJs, pdfOptions, check, onSave, onSkip, current = null, onCancel, hint = null, lang }: RowDayAskProps) {
   const [typed, setTyped] = useState<string | null>(current);
   const [why, setWhy] = useState<cmcConversation.RowDayRefusal | null>(null);
   const dayId = useId();
   const day = typed ?? suggestedDay ?? '';
   const prefilled = typed == null && suggestedDay != null;
+  // 0.81.0: the date written in the marked box, a day and a month, never a year (as `QuestionCard`)
+  const printed = daySource?.kind === 'printed' ? printedDateText(daySource.printed, lang) : null;
+  const suggestedText = printed != null
+    ? tx('row-date.suggestedPrinted', { printed })
+    : daySource?.kind === 'first-day'
+      ? tx('row-date.suggestedFirst')
+      : tx('row-date.suggested', { n: daySource?.kind === 'after-row' ? daySource.row : Number((question.item.content.grid ?? question.item.content.context?.grid)?.row) - 1 });
   const can = question.answerable && !busy;
   const whole = ISO_DAY.test(day) && day >= '1900';
   const changing = current != null;
@@ -605,9 +620,10 @@ function RowDayAsk ({ rowId, question, name, suggestedDay, firstRow, today, busy
         </div>
       )}
       {prefilled && (
-        <p className={small} data-row-day-suggested={suggestedDay}>
-          {firstRow ? tx('row-date.suggestedFirst') : tx('row-date.suggested', { n: Number((question.item.content.grid ?? question.item.content.context?.grid)?.row) - 1 })}
-        </p>
+        <p className={small} data-row-day-suggested={suggestedDay} data-row-day-source={daySource?.kind ?? ''}>{suggestedText}</p>
+      )}
+      {printed != null && !prefilled && hint == null && (
+        <p className={small} data-row-printed-date=''>{tx('row-date.printed', { printed })}</p>
       )}
       {why != null && <p className='text-sm text-red-700 dark:text-red-400' role='alert' data-row-day-refused={why}>{tx(`row-date.refused.${why}` as ConversationTextKey)}</p>}
       {why == null && refusal != null && <p className='text-sm text-red-700 dark:text-red-400' role='alert'>{refusal}</p>}

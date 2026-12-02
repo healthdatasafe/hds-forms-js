@@ -31,7 +31,8 @@ export { ConversationStepBubble, DocumentStatusBubble } from './ConversationStep
 export type { ConversationStepBubbleProps, DocumentStatusBubbleProps } from './ConversationStepBubble';
 export { nextStep, nextStepAcross, conversationProgress, documentOrder, progressText, toDateText } from './nextStep';
 export type { ConversationStep, StepOptions, StepDocument, ConversationProgress } from './nextStep';
-export { suggestedRowDay } from './rowDaySuggestion';
+export { suggestedRowDay, rowDaySourceOf } from './rowDaySuggestion';
+export type { RowDaySource } from './rowDaySuggestion';
 export { useStepChoices, STEP_CHOICES_KEY } from './useStepChoices';
 export type { StepChoices, StepChoicesStore, StepChoiceHandlers } from './useStepChoices';
 export { ValueLine, ValueReview } from './ValueParts';

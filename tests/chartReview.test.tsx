@@ -880,6 +880,88 @@ describe('[C5b] 0.78.0: her day of an answered row changed in the row, while not
   });
 });
 
+describe('[F81] 0.81.0: a row\'s pre-filled day said by where it comes from (hds-lib 2.108.1)', () => {
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  const show = (items: any[], a: any, extra: Record<string, any> = {}) => (
+    <conv.ChartReview conversation={of(items)} actions={a} today='2026-11-30' sourceOf={sourceOf} lang='en' contactName='HDS Reader' askRowDays {...extra} />
+  );
+  const undated = (id: string, row: number, column: number, page = 1) => mucus(id, row, column, '4', { dated: false, page });
+  const printedQ = (row: number, dayOfMonth: number, month: number, page = 1) => item('question', {
+    code: 'which-row-date', context: { grid: { row, column: 1 }, anchor: anchor(row, 1, page), printedDate: { dayOfMonth, month } }
+  });
+  const ask = () => container.querySelector('[data-chart-row-ask]')!;
+  /** Row 1 of page 1 dated 5 to 6 January */
+  const row1 = () => {
+    const q1 = rowQ(1);
+    return [q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05')];
+  };
+
+  it('[F81-1] rowDaySourceOf: the written date wins; the first day only for the first asked row of page 1, else the row above', () => {
+    // page 1 has no row 1 asked: its row 2 is the first asked row; row 1 of page 2 is not
+    const q2 = rowQ(2);
+    const p2 = rowQ(1, 2);
+    const c = of([q2, undated('u2', 2, 1), p2, undated('v1', 1, 1, 2)]);
+    expect(conv.rowDaySourceOf(c, q2.id, '2026-01-05')).toEqual({ kind: 'first-day' });
+    expect(conv.rowDaySourceOf(c, p2.id, '2026-01-05')).toEqual({ kind: 'after-row', row: 0 });
+    expect(conv.rowDaySourceOf(c, q2.id, null)).toEqual({ kind: 'after-row', row: 1 });
+    expect(cmcConversation.suggestedRowDays(c, { today: '2026-11-30', firstDay: '2026-01-05' })).toEqual({ [q2.id]: '2026-01-05' });
+    const pq = printedQ(2, 9, 1);
+    expect(conv.rowDaySourceOf(of([pq, undated('u2', 2, 1)]), pq.id, '2026-01-05')).toEqual({ kind: 'printed', printed: { dayOfMonth: 9, month: 1 } });
+    // two attachments: page 1 of the one whose id sorts last comes before page 2 of the other
+    const a1p2 = rowQ(1, 2);
+    const a2p1 = item('question', { code: 'which-row-date', context: { grid: { row: 1, column: 1 }, anchor: { attachmentId: 'att2', page: 1, bbox: [2, 85, 2, 4] } } });
+    const two = of([a1p2, undated('v1', 1, 1, 2), a2p1]);
+    expect(conv.rowDaySourceOf(two, a2p1.id, '2026-01-05')).toEqual({ kind: 'first-day' });
+    expect(conv.rowDaySourceOf(two, a1p2.id, '2026-01-05')).toEqual({ kind: 'after-row', row: 0 });
+    expect(cmcConversation.suggestedRowDays(two, { today: '2026-11-30', firstDay: '2026-01-05' })).toEqual({ [a2p1.id]: '2026-01-05' });
+    expect(conv.rowDaySourceOf(two, 'nope', '2026-01-05')).toBeNull();
+  });
+
+  it('[F81-2] askRowDays: the first asked row of page 1 says the first day; row 1 of page 2 its written date, day and month only', async () => {
+    const q2 = rowQ(2);
+    await render(show([q2, undated('u2', 2, 1)], actions(), { firstDay: '2026-01-05' }));
+    expect(ask().querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2026-01-05');
+    expect(ask().querySelector('[data-row-day-suggested]')!.textContent).toBe('Suggested: the first day given for this chart. Check it against your chart and change it if needed.');
+
+    const pq = printedQ(1, 9, 1, 2);
+    await render(show([...row1(), pq, undated('v1', 1, 1, 2)], actions(), { firstDay: '2026-01-05' }));
+    expect(ask().querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2026-01-09');
+    const s = ask().querySelector('[data-row-day-suggested]')!;
+    expect(s.getAttribute('data-row-day-source')).toBe('printed');
+    expect(s.textContent).toBe('Suggested: the date written in the marked box, January 9. Check it against your chart and change it if needed.');
+    expect(s.textContent).not.toContain('2026');
+    expect(ask().querySelector('[data-row-printed-date]')).toBeNull();
+
+    // a written date with nothing to give it a year: not pre-filled, the date written still said
+    const alone = printedQ(1, 9, 1);
+    await render(show([alone, undated('u1', 1, 1)], actions()));
+    expect(ask().querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('');
+    expect(ask().querySelector('[data-row-day-suggested]')).toBeNull();
+    expect(ask().querySelector('[data-row-printed-date]')!.textContent).toBe('Written in the marked box: January 9.');
+  });
+
+  it('[F81-3] an answered row with a written date: the day it would now take, said by that date', async () => {
+    const q2 = printedQ(2, 9, 1);
+    await render(show([...row1(), q2, undated('u2', 2, 1), dayAnswer(q2, '2026-01-10')], actions()));
+    expect(container.querySelector('[data-row-day-now="2026-01-09"]')!.textContent).toBe('With the date written in its marked box, January 9, the marked box of Row 2 would be January 9, 2026.');
+  });
+
+  it('[F81-4] QuestionCard: a day pre-filled from the written date says so once; row 1 says the first day', async () => {
+    const qv = (cv: any, q: any) => cv.questions.find((x: any) => x.item.id === q.id);
+    const q2 = printedQ(2, 9, 1);
+    const c = of([...row1(), q2, undated('u2', 2, 1)]);
+    await render(<conv.QuestionCard question={qv(c, q2)} contactName='HDS Reader' onAnswer={vi.fn()} conversation={c} locale='en' suggestedDay={conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')} />);
+    expect(container.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('2026-01-09');
+    expect(container.querySelector('[data-row-day-suggested]')!.textContent).toBe('Suggested: the date written in the marked box, January 9. Check it against your chart and change it if needed.');
+    expect(container.querySelector('[data-row-printed-date]')).toBeNull();
+
+    const q1 = rowQ(1);
+    const c1 = of([q1, undated('u1', 1, 1)]);
+    await render(<conv.QuestionCard question={qv(c1, q1)} contactName='HDS Reader' onAnswer={vi.fn()} conversation={c1} locale='en' suggestedDay={conv.suggestedRowDay(c1, qv(c1, q1), '2026-11-30', '2026-01-05')} />);
+    expect(container.querySelector('[data-row-day-suggested]')!.textContent).toBe('Suggested: the first day given for this chart. Check it against your chart and change it if needed.');
+  });
+});
+
 describe('[HOST] boxAt (0.76.0, D80): the box at a point of the host\'s picture', () => {
   it('[HOST-5] a hit, a miss, another page or attachment; the smallest box wins; a box with no bbox is never hit', () => {
     const q1 = rowQ(1);
