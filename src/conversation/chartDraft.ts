@@ -3,6 +3,7 @@ import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { ChartDraftRow, DraftState } from 'hds-feminine-cycle-ui';
 import { boxKey, gridRowKey, notRead } from './labels';
 import { anchorOn } from './rowBlock';
+import { localToday } from './rowDaySuggestion';
 
 /** Where a box or a row is on the document (a proposed value's `anchor`, a question's `context.anchor`) */
 export interface ChartAnchor {
@@ -31,6 +32,12 @@ export interface ChartRowRef {
   page: number | null;
   /** The row's number on its page (`grid.row`) */
   row: number;
+  /** 0.77.0 (data-model 4.66.0): the row's state (hds-lib `gridRows`); `unasked` when it has no question */
+  state: cmcConversation.GridRowState;
+  /** 0.77.0: with `day-not-kept`, the day she gave that the contact did not keep (`YYYY-MM-DD`) */
+  notKeptDay: string | null;
+  /** 0.77.0: the day to pre-fill in the row's question (hds-lib `suggestedRowDays`), never an answer */
+  suggestedDay: string | null;
 }
 
 /** A proposed value shaped as a record, for the chart: its stream from its item, its value (or her correction's) */
@@ -53,6 +60,10 @@ export interface ChartDraftOptions {
   written?: (eventId: string) => { type: string; content?: unknown } | null | undefined;
   /** 0.75.0 (D70): values a professional sent to her (answered `skip` on its side), drawn as values, no longer open */
   sent?: ReadonlySet<string>;
+  /** 0.77.0: today in her zone, `YYYY-MM-DD`, for the rows' `suggestedDay`. Default: today on this device */
+  today?: string;
+  /** 0.77.0: the day of column 1 the host was given for the chart (`YYYY-MM-DD`), pre-filled in the first asked row */
+  firstDay?: string | null;
 }
 
 export interface ConversationChartDraft {
@@ -101,28 +112,38 @@ function modelStreamOf (itemKey: string): string | null {
 /** Values drawn: read and not set aside; a box not read only while she has not answered it */
 const DRAWN = new Set(['open', 'confirmed', 'corrected']);
 
-/** The day a `which-row-date` answer gave (12:00 UTC on it), `YYYY-MM-DD`; null when none */
-function answeredDay (q: cmcConversation.QuestionView): string | null {
-  const a = q.state === 'answered' ? q.answer?.content : null;
-  if (a == null || a.action !== 'confirm' || a.timePrecision === 'unknown' || typeof a.time !== 'number') return null;
-  return new Date(a.time * 1000).toISOString().slice(0, 10);
+/** `day` moved by `n` days, `YYYY-MM-DD` */
+function addDays (day: string, n: number): string {
+  return new Date(Date.parse(day + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The key `gridRowKey` gives a row of hds-lib `gridRows` */
+function rowKeyOf (r: cmcConversation.GridRow): string {
+  return [r.attachmentId ?? '', r.page ?? '', r.row].join(':');
 }
 
 /**
  * A dated grid's proposed values as the rows of a chart draft (hds-feminine-cycle-ui `buildCycleChart({ draftRows })`).
  * Pure. A row per page and `grid.row`, a day per box (`grid.column`); a day is `edited` when a value of it was corrected,
- * `incomplete` when part of the box was not read, `unread` when none of it was, else `draft`. A row is dated from her
- * answer to its `which-row-date`, else undated. Values skipped, already in her record, asked for or read again are not
- * drawn. Not a dated grid: no rows.
+ * `incomplete` when part of the box was not read, `unread` when none of it was, else `draft`. 0.77.0 (data-model 4.66.0):
+ * a row is dated from its dated values (`proposal.time`); undated while it has undated values (its day not placed yet);
+ * from her kept answer to its `which-row-date` only when it has neither (its boxes not read, after `done`,
+ * B-2026-12-01-29). Values skipped, already in her record, asked for or read again are not drawn. Not a dated grid: no
+ * rows.
  */
 export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOptions = {}): ConversationChartDraft {
   const days = new Map<string, Map<number, ChartDayRef>>();
   if (!cmcConversation.isDatedGrid(conv)) return { rows: [], days };
   const streamOf = (itemKey: string): string => opts.streamOf?.(itemKey) ?? modelStreamOf(itemKey) ?? itemKey;
+  const gridRows = new Map(cmcConversation.gridRows(conv).map((r) => [rowKeyOf(r), r]));
+  const suggested = cmcConversation.suggestedRowDays(conv, { today: opts.today ?? localToday(), firstDay: opts.firstDay ?? null });
 
   interface Box { ref: ChartDayRef; events: ChartDraftEvent[]; edited: boolean }
-  /** `last`: the row's last box with a value, whatever its state, so a row is drawn to its end (B-2026-11-27-35) */
-  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; last: number; boxes: Map<number, Box> }
+  /**
+   * `last`: the row's last box with a value, whatever its state, so a row is drawn to its end (B-2026-11-27-35); `start`:
+   * the day of box 1 from a dated value; `undated`: a value of it waits for the row's day (4.66.0)
+   */
+  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; last: number; boxes: Map<number, Box>; start: string | null; undated: boolean }
   const rows = new Map<string, Row>();
   const attachments: string[] = [];
 
@@ -135,10 +156,14 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     if (row == null) {
       const attachmentId = typeof c.anchor?.attachmentId === 'string' ? c.anchor.attachmentId : null;
       if (!attachments.includes(attachmentId ?? '')) attachments.push(attachmentId ?? '');
-      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), last: 0, boxes: new Map() };
+      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), last: 0, boxes: new Map(), start: null, undated: false };
       rows.set(rowKey, row);
     }
     row.last = Math.max(row.last, column);
+    if (pv.state !== 'replaced') {
+      if (typeof c.proposal?.time === 'number') row.start ??= addDays(new Date(c.proposal.time * 1000).toISOString().slice(0, 10), 1 - column);
+      else if (cmcConversation.isUndatedGridValue(c)) row.undated = true;
+    }
     return row;
   };
 
@@ -188,13 +213,19 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
   const sorted = [...rows.values()].sort((a, b) => a.order - b.order || (a.page ?? 0) - (b.page ?? 0) || a.row - b.row);
   const out: Array<ChartDraftRow<ChartDraftEvent>> = sorted.map((row) => {
     const q = questions.find((x) => gridRowKey(x.item.content) === row.key) ?? null;
-    const startDate = q != null ? answeredDay(q) : null;
+    const g = gridRows.get(row.key) ?? null;
+    // her day counts only while the contact kept it (`checking`, `dated`): never a day handed back
+    const answered = g?.day != null && (g.state === 'checking' || g.state === 'dated') ? addDays(g.day, 1 - (g.askedColumn ?? 1)) : null;
+    const startDate = row.start ?? (row.undated ? null : answered);
     const ref: ChartRowRef = {
       questionId: q?.item.id ?? null,
       anchor: q != null ? anchorOn<ChartAnchor>(q.item.content.context?.anchor, conv.about) : null,
       attachmentId: row.attachmentId,
       page: row.page,
-      row: row.row
+      row: row.row,
+      state: g?.state ?? 'unasked',
+      notKeptDay: g?.notKeptDay ?? null,
+      suggestedDay: q != null ? suggested[q.item.id] ?? null : null
     };
     const byDay = new Map<number, ChartDayRef>();
     days.set(row.key, byDay);
