@@ -1,4 +1,5 @@
-import { tx } from './labels';
+import { cmcConversation } from 'hds-lib';
+import { readingProgressText, tx } from './labels';
 import type { ConversationTextKey } from './conversationTexts';
 import { bubbleIn, cx } from './ui';
 import { counterText, durationText, sinceText, useNowS, waitText } from './elapsed';
@@ -23,6 +24,12 @@ export interface ContactWorkingIndicatorProps {
    * `monthly-limit` (0.80.0, data-model 4.67.0), `busy`, `paused` are said; absent or unknown, the general words ("cannot read it right now")
    */
   holdCode?: string | null;
+  /**
+   * 0.80.1 (data-model 4.69.0, C-9): the same alert's `hds.progress`, read with hds-lib `progressOf` (with `reading`
+   * only), said after the words while it works: "… is reading “Lab report”… · 3 of 12 rows read". An unknown step, a
+   * malformed one, or none says nothing more.
+   */
+  progress?: { step?: string; done?: number; total?: number } | null;
   locale?: string;
   className?: string;
   /** Replaces the bubble's own classes, so it looks like the host's other bubbles from the contact */
@@ -39,8 +46,10 @@ export interface ContactWorkingIndicatorProps {
  */
 const HOLD_CODES = new Set(['daily-limit', 'monthly-limit', 'busy', 'paused']);
 
-export function ContactWorkingIndicator ({ contactName, status, documentTitle, sinceS, nowS, holdCode, locale, className, bubbleClassName }: ContactWorkingIndicatorProps) {
+export function ContactWorkingIndicator ({ contactName, status, documentTitle, sinceS, nowS, holdCode, progress, locale, className, bubbleClassName }: ContactWorkingIndicatorProps) {
   const now = useNowS(sinceS, nowS);
+  const reading = progress != null ? cmcConversation.progressOf({ hds: { kind: 'task-status', status, progress } }) : null;
+  const progressLine = readingProgressText(reading);
   const vars = { name: contactName, title: documentTitle ?? '' };
   const doc = documentTitle != null && documentTitle !== '';
   // a hold is never work, also without a time
@@ -74,6 +83,7 @@ export function ContactWorkingIndicator ({ contactName, status, documentTitle, s
                 ))}
               </span>
               <span>{text}</span>
+              {progressLine != null && <span data-reading-progress={reading!.step}> · {progressLine}</span>}
               {sinceS != null && <span className='text-xs tabular-nums opacity-70' aria-hidden='true' data-working-counter=''>{counterText(now - sinceS)}</span>}
             </>
             )

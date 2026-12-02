@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.80.1] - 2026-12-02
+
+Needs hds-lib ≥ 2.104.0 (unchanged) and data-model ≥ 4.66.0 (plan 128 C-9).
+
+### Changed
+
+- **The "is reading…" bubble says the reading's progress too:** `ContactWorkingIndicator` takes `progress?` (the same
+  `task-status` alert's `hds.progress`), read with hds-lib `progressOf` like `TaskStatusLine`: "HDS Reader is reading
+  “Lab report”… · 3 of 12 rows read", "… · 12 rows found". Only while it works (`reading`, within its time); an unknown
+  step, a count that is none, or no `progress` says nothing more, so a host that passes nothing sees no change. Test
+  `[F80-9]`.
+
 ## [0.80.0] - 2026-12-02
 
 Needs hds-lib ≥ **2.104.0** (peer range raised: `progressOf` and `rowMismatchesOf` are called) and data-model ≥ 4.66.0;
