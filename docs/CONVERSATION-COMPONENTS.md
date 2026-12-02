@@ -28,6 +28,7 @@ the item's kind and code, never on an app code.
 | 0.56.0 to 0.62.0 | ≥ 2.74.0 | ≥ 4.39.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.72.0 | ≥ 2.92.0 | ≥ 4.63.0 (a delegate's confirm), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.77.0 | ≥ 2.101.0 | ≥ 4.66.0 (a dated grid read in one pass), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.78.0 | ≥ 2.101.0 (≥ 2.102.0 for the day a changed row would now take) | ≥ 4.66.0, and hds-feminine-cycle-ui ≥ 0.18.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -307,7 +308,7 @@ when it has neither (boxes not read left after `done`). Each row's `ref` carries
 `asked`, `checking`, `dated`, `day-not-kept`, `set-aside`, `unasked`), `notKeptDay` and `suggestedDay`.
 `ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
 lang?, contactName?, onEnterDay?, onReplace?, streamOf?, loadPdfJs?, pdfOptions?, selected?, onSelect?, showCrop?,
-renderDayPanel?, askRowDays?, firstDay? })` draws the chart (`CycleChart`) and,
+renderDayPanel?, askRowDays?, firstDay?, status? })` draws the chart (`CycleChart`) and,
 under the row of the day she taps (above the next row and the legend), that day: what was read, her answers, its box on
 her document, Previous / Next. A draft day: Confirm,
 Change (one value, `ValueCorrectionEditor`), Not on my chart (`skip`). A day she recorded otherwise: Keep mine
@@ -324,7 +325,15 @@ Give the day again" (`day-not-kept`), "has no day. Its values cannot be saved" (
 row's day in the row itself: the crop of the asked box, the day pre-filled (hds-lib `suggestedRowDays`; `firstDay`, the
 day of column 1 the host was given, for the first asked row), Save and Skip through `actions.answer`, a day that would
 not be kept said before it is sent; after a save the next row's day is pre-filled at once. Without it, an asked row
-says to answer its question in the conversation, as before. The
+says to answer its question in the conversation, as before. **Changing a row's day (0.78.0, with `askRowDays`):** an
+answered row (`checking` or `dated`) offers "Change the day" while no value of it is saved (`writtenEventId`,
+`confirmed`, `corrected`) or sent (`actions.handOver.sent`) and the document is not `done` (`status`, the latest
+`hds.status`): the same row-day field, pre-filled with her day, checked with `rowDayRefusal` (the row itself excluded),
+Save and Cancel; Save sends a new `confirm` through `actions.answer`, exactly as the first answer, and the contact
+re-proposes the row's unsaved values on the new days (a row it hands back reopens as `day-not-kept`). While it is open,
+the row's "Confirm at once" is not offered. When the row above changed, the day the row would now take is said, with
+"Use {day}" in the field (hds-lib ≥ 2.102.0 `suggestedRowDays({ answered: true })`; older: not said). Once a value of
+the row is saved or sent, a line says its day is kept. The
 host imports the chart's stylesheet: `import 'hds-feminine-cycle-ui/cycle-chart.css'`. Fixtures: the test app's Chart
 review tab (`?tab=chart`).
 

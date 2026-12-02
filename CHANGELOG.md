@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-02
+
+Needs hds-lib ≥ 2.101.0 (unchanged; ≥ 2.102.0 to say the day a changed row would now take) and data-model ≥ 4.66.0.
+Plan 128 C-5 (Mater Fecunda: a row given the wrong day could not be corrected in the chart).
+
+### Added
+
+- **`ChartReview` changes a row's day in the row** (with `askRowDays`): an answered row (hds-lib `gridRows` state
+  `checking` or `dated`) offers "Change the day" while no value of it is saved (`writtenEventId`, `confirmed`,
+  `corrected`) or sent (`actions.handOver.sent`, D70) and the document is not `done`. It opens the row-day field
+  pre-filled with her day, checked with `rowDayRefusal` before sending (an overlap is said, nothing sent), Save and
+  Cancel; Save sends a new `confirm` through `actions.answer`, as the first answer: the contact re-proposes the row's
+  unsaved values on the new days and deletes the old ones (no engine change). The row's "Confirm at once" is not offered
+  while it is open. Once a value of the row is saved or sent, a line says the row's day is kept.
+- With hds-lib ≥ 2.102.0 (`suggestedRowDays({ answered: true })`), an answered row whose day no longer follows the row
+  above says the day it would now take ("The row above now ends on …"), with "Use {day}" in the field; never sent
+  without her tap.
+- `ChartReview` prop `status` (the latest `hds.status`): with `done`, no row's day is changed.
+- Texts in en, fr, es, it, pt-BR: `chart.rowDayChange`, `chart.rowDayNowAfter`, `chart.rowDayNowFirst`,
+  `chart.rowDayUse`, `chart.rowDayKept`, `chart.rowDayKeptSent`. Tests `[C5b-1]` to `[C5b-3]`.
+
+### Changed
+
+- Dev: tests and build against hds-lib 2.102.0 (devDependency was 2.101.0); peer range unchanged.
+
 ## [0.77.0] - 2026-12-02
 
 Needs hds-lib ≥ 2.101.0 (peer range raised from `>=2.92.0`) and data-model ≥ 4.66.0 (a dated grid read in one pass).
