@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-03
+
+Needs hds-lib ≥ **2.110.0** (peer range raised: `listConversationItems` `abouts` and its one query per document; an
+older hds-lib still gives the same entries, reading every document).
+
+### Added (plan 128: a page about one document)
+
+- **`useDocumentConversations` option `abouts`**: the document ids a host shows, e.g. `abouts: [documentId]` on a page
+  about one document. Only their items are read (hds-lib asks the platform for each document's items), only their
+  document events are read (together with the relationship's alerts and children), only they get an entry, and the
+  automatic steps (duplicates, profile match, proposed documents, notes) run for them only. The entries, answers and
+  notices about no document are those a read of every document gives. Absent or null: every document, as before.
+  Tests `[ABT1]`, `[ABT2]`.
+
+### Changed
+
+- The relationships are read together, and each one's alerts and conversation children together (before: one after
+  the other).
+- Synthetic check page (3,040 items over 8 documents, 400 alerts, 800 ms a request): 62 requests / 49.8 s with 0.81.0
+  and hds-lib 2.109.0; 7 / 4.1 s with `abouts: [one document]` (hds-lib 2.110.0); 17 / 10.5 s without it.
+
+### Other
+
 - Lint: the React Compiler rules `purity` and `globals` are back on (B-2026-12-01-4). `EventDurationInput` reads the
   time in an event handler (marked); `globals` stays off in tests. No code change.
 
