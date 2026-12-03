@@ -170,9 +170,7 @@ function notAnswered (out: ConversationOutcome): ConversationOutcome {
  */
 export function useDocumentConversations (connection: Pryv.Connection | null, rels: ConversationRel[], opts: DocumentConversationsOptions): DocumentConversationsState {
   const provisionRef = useRef(opts.provisionStreams);
-  provisionRef.current = opts.provisionStreams;
   const grantedRef = useRef(opts.onGranted);
-  grantedRef.current = opts.onGranted;
   const ensured = useRef(new Set<string>());
   const [reads, setReads] = useState<{ key: string; list: Read[] } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -181,7 +179,13 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const answering = useRef<Promise<unknown>>(Promise.resolve());
   const relKey = rels.map((r) => `${r.accessId}:${r.localCollectorStreamId ?? ''}:${r.grantedPermissions.map((p) => `${p.streamId ?? ''}=${p.level ?? ''}`).join(',')}`).join('|');
   const relsRef = useRef(rels);
-  relsRef.current = rels;
+  // the latest host values, for the effects below (declared first, so they run first) and the actions' callbacks
+  useEffect(() => {
+    provisionRef.current = opts.provisionStreams;
+    grantedRef.current = opts.onGranted;
+    relsRef.current = rels;
+  });
+  const provision = useCallback((ids: string[]) => provisionRef.current?.(ids) ?? Promise.resolve(), []);
   // the documents shown, by value: a list the host rebuilds on each render is the same documents
   const only = opts.abouts ?? null;
   const aboutsKey = only == null ? '*' : JSON.stringify([...new Set(only)].sort());
@@ -275,8 +279,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const managedRole = typeof opts.managed === 'object' && opts.managed != null && typeof opts.managed.role === 'string' && opts.managed.role !== '' ? opts.managed.role : null;
   const managed = opts.managed === true || managedRole != null;
   const dupTried = useRef(new Set<string>());
-  const dupDone = useRef(new Set<string>());
-  const [checked, setChecked] = useState(0);
+  const [dupDone, setDupDone] = useState<ReadonlySet<string>>(() => new Set());
 
   const state = useMemo(() => {
     const documents: DocumentConversationData[] = [];
@@ -305,17 +308,18 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
           notices: mine.filter((a) => a.kind === 'notice'),
           engines,
           time: times.length > 0 ? Math.min(...times) : 0,
-          checking: dupKeys.some(({ k }) => !dupDone.current.has(k)),
+          checking: dupKeys.some(({ k }) => !dupDone.has(k)),
           document: docEvents[about] ?? null,
-          actions: actionsFor(connection, rel, about, engines, reload, conversation, (ids) => provisionRef.current?.(ids) ?? Promise.resolve(), answering, managed ? { role: managedRole } : null)
+          // `answering` is the queue the actions chain on when she answers, never read here
+          // eslint-disable-next-line react-hooks/refs -- the ref is handed over, only its actions read it, in handlers
+          actions: actionsFor(connection, rel, about, engines, reload, conversation, provision, answering, managed ? { role: managedRole } : null)
         };
         documents.push(doc);
         for (const item of conversation.answers) answers.push({ item, document: doc });
       }
     }
     return { documents, answers, looseNotices };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `checked` re-reads dupDone (a ref) after a check
-  }, [connection, reads, readKey, sharedIn, reload, autoDuplicates, managed, managedRole, checked]);
+  }, [connection, reads, readKey, sharedIn, reload, autoDuplicates, managed, managedRole, dupDone, provision]);
 
   useEffect(() => {
     if (!autoDuplicates || connection == null) return;
@@ -325,6 +329,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     if (pending.length === 0) return;
     (async () => {
       let answered = false;
+      const done: string[] = [];
       for (const { d, keys } of pending) {
         for (const { k } of keys) dupTried.current.add(k);
         let matched = new Set<string>();
@@ -336,9 +341,9 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
         }
         // a value found in her record stays "checking" until the conversation read again shows it answered (then it is
         // no longer open, so no longer checked): no step offers it meanwhile
-        for (const { k, candidateId } of keys) if (!matched.has(candidateId)) dupDone.current.add(k);
+        for (const { k, candidateId } of keys) if (!matched.has(candidateId)) done.push(k);
       }
-      setChecked((v) => v + 1);
+      setDupDone((prev) => new Set([...prev, ...done]));
       if (answered) reload();
     })();
   }, [autoDuplicates, connection, state.documents, reload]);
@@ -349,7 +354,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const otherNames = opts.otherNames ?? null;
   const namesKey = otherNames == null ? '' : JSON.stringify(otherNames.map((o) => [o?.given ?? null, o?.family ?? null, o?.use ?? null]));
   const otherNamesRef = useRef(otherNames);
-  otherNamesRef.current = otherNames;
+  useEffect(() => { otherNamesRef.current = otherNames; });
   useEffect(() => {
     if (!auto || connection == null || !HDSProfile.isHooked) return;
     const triedKey = (d: DocumentConversationData): string => `${d.key}|${namesKey}`;

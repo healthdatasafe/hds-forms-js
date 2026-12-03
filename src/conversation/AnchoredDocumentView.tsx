@@ -56,9 +56,8 @@ export function AnchoredDocumentView ({ source, anchor, label, children, loadPdf
   const [aspect, setAspect] = useState<number | null>(null);
   const [status, setStatus] = useState<Status>(source == null ? 'failed' : 'loading');
   const [numPages, setNumPages] = useState(1);
-  const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
   const statusRef = useRef(onStatus);
-  statusRef.current = onStatus;
+  useEffect(() => { statusRef.current = onStatus; });
   useEffect(() => { statusRef.current?.(status); }, [status]);
 
   // the page at the viewport's width; its height from the document's own proportions
@@ -66,8 +65,15 @@ export function AnchoredDocumentView ({ source, anchor, label, children, loadPdf
   const valueView = useMemo(() => (box != null ? frameBox(viewport, page, box) : null), [viewport, page, box]);
   const pageView = useMemo(() => fitPage(viewport, page), [viewport, page]);
 
-  // a new document, page, box or size: start again on the value (or the whole page when there is no box)
-  useEffect(() => { setView(valueView ?? pageView); }, [valueView, pageView]);
+  // a new document, page, box or size: start again on the value (or the whole page when there is no box),
+  // adjusted while rendering
+  const startView = valueView ?? pageView;
+  const [view, setView] = useState<View>(startView);
+  const [viewFrom, setViewFrom] = useState(startView);
+  if (viewFrom !== startView) {
+    setViewFrom(startView);
+    setView(startView);
+  }
 
   // the viewport's size, followed on rotation and resize
   useEffect(() => {
@@ -87,7 +93,7 @@ export function AnchoredDocumentView ({ source, anchor, label, children, loadPdf
   const sourceUrl = source?.url ?? null;
   const sourceKind = source?.kind ?? null;
   const pdfRef = useRef({ loadPdfJs, pdfOptions });
-  pdfRef.current = { loadPdfJs, pdfOptions };
+  useEffect(() => { pdfRef.current = { loadPdfJs, pdfOptions }; });
 
   const onImageLoad = (img: HTMLImageElement): void => {
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -98,6 +104,9 @@ export function AnchoredDocumentView ({ source, anchor, label, children, loadPdf
 
   // a PDF: its one anchored page, drawn once at a resolution that stays sharp when zoomed in
   useEffect(() => {
+    // the status follows the load of an outside resource (the picture's element, pdf.js), which this effect drives;
+    // a new source restarts it here, where the load starts
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load status of an external resource, reset on a new source
     if (sourceUrl == null) { setStatus('failed'); return; }
     if (sourceKind !== 'pdf') {
       // a picture the browser holds already may have loaded before this effect: its `load` event is past
