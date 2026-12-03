@@ -158,6 +158,7 @@ send button sends it alone (the contract's `skip` + `note`), after a one-line wa
 | `DocumentValuesList` | a document's values: read from it, and also printed in it | `hdsDocumentValues`, `hdsPrintedIn` |
 | `AnchoredDocumentView` | her document zoomed and highlighted where a value (or the identity) is printed | `anchor` (= `clientData.hdsSourceAnchor`) |
 | `ContactWorkingIndicator` + `workState` | "HDS Reader is reading “Lab report”…" with moving dots and the time, like a typing indicator; then "No news from HDS Reader…" | alert `task-status` `received` / `reading` |
+| `useReaderQuota` + `ReaderQuotaNotice` | why the Reader is not asked now, in the place of the control that would ask it | hds-lib `readerQuota` (holds, her managed store, a session, `GET /state`) |
 | `TaskStatusLine` | the state of the contact's work | alert `task-status` (`status`, `counts`, `errorCode`), R4, R8 |
 | `NoticeBubble` | a notice from the contact | alert `notice` (`code`), R6, R12 |
 | `ConversationAnswerBubble` | one of her answers, in words, on her side | event `answer` (`action`, `written`, `timePrecision`, `basis`, `note`) |
@@ -353,6 +354,22 @@ whole, with its value (zoomed to a readable line, from its label, only when it w
 to the whole page and back; pinch, drag, + / −. Props and the pdf.js setup: the README's section. A `role=region` named "Your
 document, {label}", the page a `role=img`, loading and errors a `role=status`. Anchors are read through
 `anchorOn(anchor, about)`: an anchor naming another document (`eventId`, data-model 4.25.0) is ignored (R11).
+
+### `useReaderQuota` and `ReaderQuotaNotice`
+
+```tsx
+// her app's chat with the Reader: the statuses of that relationship's documents, and her own connection
+const statuses = useMemo(() => documents.filter(d => d.rel.accessId === readerRel.accessId).map(d => d.status), [documents, readerRel]);
+const { quota, allows } = useReaderQuota({ statuses, managed: connection });
+<ReaderQuotaNotice quota={quota} what='picture' locale={locale}><button onClick={scan}>Scan</button></ReaderQuotaNotice>
+// a professional: `isChart` for the checks' documents, the whole control withdrawn, before a picture is copied
+<ReaderQuotaNotice quota={quota} what='chart' stillReads={false}><button onClick={open}>Read a chart</button></ReaderQuotaNotice>
+// a session client: `useReaderQuota({ envelope })`, or with a key `useReaderQuota({ server: { baseUrl, key } })`
+```
+
+An app does not offer what the Reader would only hold (plan 128 phase Q). `allows('pdf')` is always true: a report with a text
+layer is never limited. `unknown` (an older engine, no answer) offers everything and says nothing: the server decides. Never shown
+in a contact's view of her. The focus of a control withdrawn goes to the reason line.
 
 ### `ContactWorkingIndicator` and `workState`
 
