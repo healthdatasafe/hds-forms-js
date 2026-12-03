@@ -8,7 +8,8 @@ type ManagedConnection = Parameters<typeof readerQuota.fromManaged>[0];
 export interface ReaderQuotaSources {
   /**
    * The latest status of each document of the Reader's relationship (`DocumentConversationData.status` of
-   * `useDocumentConversations`, that relationship's only): a fresh hold for a limit says limited, or paused. Read again as
+   * `useDocumentConversations`, that relationship's only, its `gone` documents left out; one taken back is not in its list):
+   * a fresh hold for a limit says limited, or paused. Read again as
    * they change; a hold that ends lifts it
    */
   statuses?: ReadonlyArray<ConversationAlert | null | undefined> | null;

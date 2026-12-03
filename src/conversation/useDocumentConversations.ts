@@ -20,6 +20,8 @@ export interface DocumentConversationData {
   /** The document's event id */
   about: string;
   conversation: DocumentConversation;
+  /** The document is deleted or trashed (0.85.0): its hold holds nothing, left out of `useReaderQuota({ statuses })` */
+  gone: boolean;
   /** The latest `task-status` of the document (R4) */
   status: ConversationAlert | null;
   notices: ConversationAlert[];
@@ -259,7 +261,8 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
             if (results != null) {
               for (const about of abouts) {
                 const { event, error } = results[ids.indexOf(about)] ?? {};
-                if (event?.streamIds != null) streamIds[about] = event.streamIds;
+                if (event?.trashed === true) streamIds[about] = null;
+                else if (event?.streamIds != null) streamIds[about] = event.streamIds;
                 else if (event != null || error?.id === 'unknown-resource') streamIds[about] = null;
                 else console.warn('[conversation] document not read:', error);
                 if (event != null && proposed.has(about)) documents[about] = event;
@@ -312,6 +315,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
           rel,
           about,
           conversation,
+          gone: streamIds[about] === null,
           status,
           notices: mine.filter((a) => a.kind === 'notice'),
           engines,

@@ -88,6 +88,16 @@ describe('useDocumentConversations: the documents a contact may talk about (R11)
     expect(api).toHaveBeenCalledWith([{ method: 'events.getOne', params: { id: DOC } }]);
     one = { error: { id: 'unknown-resource' } };
     expect(await read([{ streamId: '*', level: 'read' }])).toEqual([DOC]);
+    expect(state.documents[0].gone, 'deleted: its hold holds nothing (0.85.0)').toBe(true);
+    one = { event: { id: DOC, trashed: true, streamIds: ['documents'] } };
+    await act(async () => { state.reload(); });
+    expect(state.documents.map((d) => d.gone)).toEqual([true]);
+    one = { event: { id: DOC, streamIds: ['documents'] } };
+    await act(async () => { state.reload(); });
+    expect(state.documents.map((d) => d.gone)).toEqual([false]);
+    one = null;
+    await act(async () => { state.reload(); });
+    expect(state.documents.map((d) => d.gone), 'not read: not known gone').toEqual([false]);
     one = null;
     expect(await read(all)).toEqual([DOC]);
   });
