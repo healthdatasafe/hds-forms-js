@@ -82,7 +82,7 @@ export function Convertible ({ label, description, value, onChange, converterEng
 
   // Load converter engine
   useEffect(() => {
-    if (!itemKey) { setLoading(false); return; }
+    if (!itemKey) return; // nothing to load: not loading (below)
     (async () => {
       try {
         const model = getHDSModel();
@@ -152,7 +152,7 @@ export function Convertible ({ label, description, value, onChange, converterEng
   }, [engine, selectedMethod, source, vectors]);
   const recordedElsewhere = !!source?.key && source.key !== selectedMethod;
 
-  if (loading) {
+  if (loading && itemKey) {
     return (
       <div>
         <label className='mb-1 block text-sm font-medium text-gray-900 dark:text-white'>

@@ -82,8 +82,8 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
   // A stored record the picker does not offer (B-2026-11-23-10: H or M bleeding with a mucus code, saved before the
   // picker): shown as recorded, nothing picked, so she sees it and picks again.
   const [recorded, setRecorded] = useState<string | null>(null);
-  useEffect(() => {
-    if (selection != null || !model || !seed) return;
+  // seeded once, while rendering, as soon as the engine and the stored record are known (`selection` is then set)
+  if (selection == null && model && seed) {
     const c = candidateOf(model, seed.mucus, seed.bleeding);
     setSelection(c ? selectionOf(c, model.rows) : {});
     if (c?.payload.mucus != null && model.mucusItemKey) setAnnotations(storedAnnotations(model, values[model.mucusItemKey]));
@@ -91,7 +91,7 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
       const stored = seed.mucus != null && model.mucusItemKey ? storedAnnotations(model, values[model.mucusItemKey]) : {};
       setRecorded([seed.bleeding, seed.mucus, ...model.annotations.map(a => stored[a.id])].filter(Boolean).join(' '));
     }
-  }, [model, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   const seq = useRef(0);
   async function pick (next: Selection, nextAnnotations: AnnotationPicks) {

@@ -225,8 +225,9 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
     : {};
 
   // Edit mode: initial value already has a drug selection — lock the drug, only allow companion edits
-  const initialDrugRef = useRef<any>(drugValue);
-  const isEditMode = initialDrugRef.current != null;
+  // the value at mount, kept: state, not a ref, since render reads it
+  const [initialDrug] = useState<any>(drugValue);
+  const isEditMode = initialDrug != null;
 
   // Pinned mode: the concept is fixed by the form author. It renders like edit
   // mode (static label, companion fields only), but unlike edit mode there may
@@ -248,7 +249,7 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
   const [prefilledKeys, setPrefilledKeys] = useState<Record<string, Set<string>>>(() => {
     // Both edit mode and pinned mode start from a concept the respondent did
     // not pick, so whatever that concept pre-fills is locked either way.
-    const source = isEditMode ? initialDrugRef.current : pinnedDrug;
+    const source = isEditMode ? initialDrug : pinnedDrug;
     if (!source || !companionSchema) return {};
     const locked: Record<string, Set<string>> = {};
     const prefilled = extractCompanionDefaults(companionSchema, source);

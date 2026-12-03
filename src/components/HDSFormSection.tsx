@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { getHDSModel, localizeText, appTemplates, getPreferredInput } from 'hds-lib';
 import { HDSFormField } from './HDSFormField';
 import { Select } from './fields/Select';
@@ -80,10 +80,13 @@ export function HDSFormSection ({ section, values: initialValues, onSubmit, onDa
   );
   const [entryDate, setEntryDate] = useState<string>(todayString());
 
-  // Sync form values when initialValues prop changes (e.g. date change triggers new prefill)
-  useEffect(() => {
+  // Sync form values when initialValues prop changes (e.g. date change triggers new prefill):
+  // adjusted while rendering, so the stale values never reach the screen
+  const [seededFrom, setSeededFrom] = useState({ initialValues, itemKeys: section.itemKeys, model });
+  if (seededFrom.initialValues !== initialValues || seededFrom.itemKeys !== section.itemKeys || seededFrom.model !== model) {
+    setSeededFrom({ initialValues, itemKeys: section.itemKeys, model });
     setFormValues(seedVariations(initialValues || {}, section.itemKeys, model));
-  }, [initialValues, section.itemKeys, model]);
+  }
   const isRecurring = section.type === 'recurring';
   // System items (e.g. `sync-status`) are state written by software, never form
   // fields: a section naming one renders, labels and lists everything else.

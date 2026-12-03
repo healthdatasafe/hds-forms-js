@@ -25,8 +25,7 @@ export default [
       // immutability 2, purity 1 on 2026-12-01); fixing them changes behaviour, so it is its own task.
       // immutability is back on (B-2026-12-01-4, 2026-12-02): QuestionnaireBuilder edits its document in place, justified there.
       // purity and globals too (2026-12-03); globals stays off in tests only (below).
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/refs': 'off',
+      // refs and set-state-in-effect too (2026-12-03): each place is fixed or justified in place.
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['warn', {
         argsIgnorePattern: '^_',

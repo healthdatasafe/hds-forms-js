@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { localizeText, appTemplates } from 'hds-lib';
 import { FORM_TEXTS } from './formTexts';
 import { questionnaireFormLabels } from './questionnaireLabels';
@@ -70,9 +70,12 @@ export function HDSQuestionnaireForm ({
   const [answers, setAnswers] = useState<Record<string, AnswerEntry>>(initialAnswers || {});
   const texts: QuestionnaireFormLabels = { ...questionnaireFormLabels(), ...labels };
 
-  useEffect(() => {
+  // new initial answers from the host: adjusted while rendering, so the stale answers never reach the screen
+  const [answersFrom, setAnswersFrom] = useState(initialAnswers);
+  if (answersFrom !== initialAnswers) {
+    setAnswersFrom(initialAnswers);
     if (initialAnswers) setAnswers(initialAnswers);
-  }, [initialAnswers]);
+  }
 
   function setAnswer (key: string, next: AnswerEntry | undefined) {
     setAnswers(prev => {

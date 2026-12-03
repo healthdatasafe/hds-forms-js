@@ -96,9 +96,14 @@ export function ConversationStepBubble ({
 }: ConversationStepBubbleProps) {
   const noteArg = note != null && note.trim() !== '' ? note.trim().slice(0, cmcConversation.NOTE_MAX_LENGTH) : undefined;
   // what she saw, when this step first showed: a step whose items change gets a new key, and a new shownAt
-  const shown = useRef<{ key: string; at: number } | null>(null);
-  if (shown.current?.key !== step.key) shown.current = { key: step.key, at: shownAtOf(conversation) };
-  const shownAt = shown.current.at;
+  // (state, not a ref, since render reads it; a new key is adjusted while rendering)
+  const [shownState, setShown] = useState(() => ({ key: step.key, at: shownAtOf(conversation) }));
+  let shown = shownState;
+  if (shown.key !== step.key) {
+    shown = { key: step.key, at: shownAtOf(conversation) };
+    setShown(shown);
+  }
+  const shownAt = shown.at;
   const { busy, message, run } = useConversationRun();
   const [showDoc, setShowDoc] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null);

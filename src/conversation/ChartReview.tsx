@@ -162,12 +162,15 @@ export function ChartReview ({
   }, [rowOpen]);
   const [notice, setNotice] = useState<string | null>(null);
   // another box (the host's click on its picture too): no editor, ask or notice left open from the one before
+  // (adjusted while rendering, so the one before never shows on the new box)
   const selectedKey = selected != null ? `${selected.cycleId}:${selected.day}` : '';
-  useEffect(() => {
+  const [openFor, setOpenFor] = useState(selectedKey);
+  if (openFor !== selectedKey) {
+    setOpenFor(selectedKey);
     setCorrecting(null);
     setReplacing(null);
     setNotice(null);
-  }, [selectedKey]);
+  }
   const [refused, setRefused] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -203,6 +206,9 @@ export function ChartReview ({
       if (d.relation === 'differs' && d.events.every((e) => typeof e.id === 'string' && ownWritten.has(e.id))) delete d.relation;
     }
   }
+  // the latest chart for `select` and `goNext`, which also run after an answer's await, from an older render's closure;
+  // written here because no hook may follow the early returns above
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref, read only in handlers
   modelRef.current = model;
 
   const refOf = (day: ChartDay<any>): ChartDayRef | null => (day.draft?.ref as ChartDayRef | undefined) ?? null;
