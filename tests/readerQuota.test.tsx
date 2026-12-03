@@ -81,6 +81,10 @@ describe('[RQH] useReaderQuota', () => {
     expect(sent[1]['if-none-match']).toBe('"sessions-1"');
     answer = { status: 500, ok: false, headers: { get: () => null }, json: async () => null };
     expect((await p.at(120_000)).quota.state).toBe('unknown');
+    // a fetch written inline at each render never starts the poll again
+    const n = sent.length;
+    for (let i = 0; i < 5; i++) await p.run({ server: { ...server, fetch: ((u: any, o: any) => server.fetch(u, o)) as typeof fetch } });
+    expect(sent.length).toBe(n);
   });
 });
 
@@ -106,7 +110,11 @@ describe('[RQN] ReaderQuotaNotice', () => {
     const charts = q({ state: 'limited', what: ['chart'] });
     await show({ quota: charts, what: 'picture', children: control });
     expect(button()).not.toBeNull();
-    expect(status().textContent).toBe('The reading service cannot read this for now.Cycle charts wait; other documents are still read.');
+    expect(status().textContent).toBe('Cycle charts cannot be read now.Other documents are still read.');
+    // the month is not used up: never the whole limit's words
+    await show({ quota: q({ state: 'limited', reason: 'monthly-limit', what: ['chart'], until: MIDNIGHT + 86_400 }), what: 'chart', stillReads: false, children: control });
+    expect([button(), status().textContent]).toEqual([null, 'Cycle charts cannot be read now.Not before December 5, 2026.']);
+    await show({ quota: charts, what: 'picture', children: control });
     await show({ quota: charts, what: 'chart', children: control });
     expect(button()).toBeNull();
     await show({ quota: q({ state: 'limited-soon', reason: 'daily-limit' }), what: 'picture', children: control });
@@ -126,6 +134,16 @@ describe('[RQN] ReaderQuotaNotice', () => {
     await show({ quota: paused, what: 'picture', children: control });
     expect(document.activeElement).toBe(other);
     other.remove();
+    // a focused child that left inside the control, then a focus elsewhere: not taken back
+    const box = document.createElement('input');
+    document.body.append(box);
+    await show({ quota: q({ state: 'unknown' }), what: 'picture', children: control });
+    act(() => { button()!.focus(); });
+    await show({ quota: q({ state: 'unknown' }), what: 'picture', children: <p>closed</p> });
+    act(() => { box.focus(); });
+    await show({ quota: paused, what: 'picture', children: <p>closed</p> });
+    expect(document.activeElement).toBe(box);
+    box.remove();
   });
 
   it('[RQN4] read again is said only when the engine says available after a limit', async () => {
@@ -135,11 +153,19 @@ describe('[RQN] ReaderQuotaNotice', () => {
     await show({ quota: q({ state: 'paused', reason: 'paused' }), what: 'picture' });
     await show({ quota: q({ state: 'available' }), what: 'picture' });
     expect(status().textContent).toBe('Reading is available again.');
+    // over a state that ended by itself too, once; not said without a limit before
+    await show({ quota: q({ state: 'limited', what: ['picture'] }), what: 'picture' });
+    await show({ quota: q({ state: 'unknown' }), what: 'picture' });
+    await show({ quota: q({ state: 'available' }), what: 'picture' });
+    expect(status().textContent).toBe('Reading is available again.');
+    await show({ quota: q({ state: 'unknown' }), what: 'picture' });
+    await show({ quota: q({ state: 'available' }), what: 'picture' });
+    expect(status().textContent).toBe('');
   });
 
   it('[RQN5] every quota text is in the five languages, and holds no number', () => {
     const keys = Object.keys(CONVERSATION_TEXTS).filter((k) => k.startsWith('quota.')) as Array<keyof typeof CONVERSATION_TEXTS>;
-    expect(keys.length).toBe(9);
+    expect(keys.length).toBe(10);
     for (const k of keys) {
       const t = CONVERSATION_TEXTS[k] as Record<string, string>;
       expect(Object.keys(t).sort()).toEqual(['en', 'es', 'fr', 'it', 'pt-BR']);

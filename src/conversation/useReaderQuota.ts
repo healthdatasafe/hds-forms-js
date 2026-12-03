@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readerQuota } from 'hds-lib';
 import type { ConversationAlert, ReaderQuotaState, FetchedReaderQuota } from 'hds-lib';
 
@@ -54,18 +54,20 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   // a state ends by itself (its `until`, its trust): looked at again every 15 s
+  const used = statuses != null || managed != null || envelope?.quota != null || server != null;
   useEffect(() => {
+    if (!used) return undefined;
     const id = setInterval(() => setNow(nowS()), 15_000);
     return () => clearInterval(id);
-  }, []);
+  }, [used]);
 
   // she comes back to the page: everything is read again
   useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
+    if (!used || typeof document === 'undefined') return undefined;
     const back = () => { if (shown()) { setNow(nowS()); refresh(); } };
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
-  }, [refresh]);
+  }, [used, refresh]);
 
   useEffect(() => {
     if (managed == null) return undefined;
@@ -82,7 +84,9 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
 
   const baseUrl = server?.baseUrl ?? null;
   const key = server?.key ?? null;
-  const fetchWith = server?.fetch;
+  // a host may write it inline: never a reason to start the poll again
+  const fetchWith = useRef(server?.fetch);
+  useEffect(() => { fetchWith.current = server?.fetch; });
   useEffect(() => {
     if (baseUrl == null || key == null) return undefined;
     const of = `${baseUrl} ${key}`;
@@ -92,7 +96,7 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
     const read = async () => {
       let wait = SERVER_EVERY_S;
       if (shown()) {
-        const got: FetchedReaderQuota = await readerQuota.fetch({ baseUrl, key, previous, ...(fetchWith != null ? { fetch: fetchWith } : {}) });
+        const got: FetchedReaderQuota = await readerQuota.fetch({ baseUrl, key, previous, ...(fetchWith.current != null ? { fetch: fetchWith.current } : {}) });
         if (cancelled) return;
         previous = got;
         wait = Math.max(wait, got.retryAfterS ?? 0);
@@ -103,7 +107,7 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
     };
     read().catch(() => {});
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [baseUrl, key, fetchWith, version]);
+  }, [baseUrl, key, version]);
 
   // the session's answer counts from when it came
   const quotaOf = envelope?.quota;

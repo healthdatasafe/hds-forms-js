@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { readerQuota } from 'hds-lib';
 import type { ReaderQuotaState } from 'hds-lib';
@@ -15,7 +15,7 @@ export interface ReaderQuotaNoticeProps {
   what: 'chart' | 'picture';
   /** The control that starts it: shown while it is offered, in its place the reason when it is not */
   children?: ReactNode;
-  /** While pictures wait: what still works here is said (PDF reports with text). Default true */
+  /** What still works here is said (PDF reports with text; other documents while charts alone wait). Default true */
   stillReads?: boolean;
   /** Now (seconds); default: the device's time */
   nowS?: number;
@@ -31,17 +31,19 @@ function linesOf (quota: ReaderQuotaState | null | undefined, opts: { stillReads
   if (quota.state === 'limited-soon') return [tx('quota.soon')];
   if (quota.state !== 'limited' && quota.state !== 'paused') return [];
   const chartsOnly = quota.state === 'limited' && readerQuota.allows(quota, 'picture');
-  const reason = quota.state === 'paused'
-    ? tx('quota.paused')
-    : quota.reason === 'daily-limit' ? tx('quota.limited.daily') : quota.reason === 'monthly-limit' ? tx('quota.limited.monthly') : tx('quota.limited.service');
+  // charts alone wait: never the whole limit's words, other documents are still read
+  const reason = chartsOnly
+    ? tx('quota.limited.charts')
+    : quota.state === 'paused'
+      ? tx('quota.paused')
+      : quota.reason === 'daily-limit' ? tx('quota.limited.daily') : quota.reason === 'monthly-limit' ? tx('quota.limited.monthly') : tx('quota.limited.service');
   const out = [reason];
   // a day, never an hour: the limit does not lift before it, a waiting document is promised nothing
   if (quota.until != null && quota.until > opts.nowS) {
     const day = isoDay(new Date(quota.until * 1000));
     if (day !== isoDay(new Date(opts.nowS * 1000))) out.push(tx('quota.notBefore', { day: dayText(day, opts.locale) }));
   }
-  if (chartsOnly) out.push(tx('quota.stillReads.other'));
-  else if (opts.stillReads) out.push(tx('quota.stillReads.pdf'));
+  if (opts.stillReads) out.push(tx(chartsOnly ? 'quota.stillReads.other' : 'quota.stillReads.pdf'));
   return out;
 }
 
@@ -59,18 +61,28 @@ export function ReaderQuotaNotice ({ quota, what, children, stillReads = true, n
   useLayoutEffect(() => {
     if (offered || !focused.current) return;
     focused.current = false;
-    line.current?.focus();
+    // only a focus lost with the control (the body's), never one she has since put elsewhere
+    const at = document.activeElement;
+    if (at == null || at === document.body) line.current?.focus();
   }, [offered]);
 
   // said again after a limit, only when the engine says so (a state that ended by itself is not known)
   const [seen, setSeen] = useState(quota?.state);
-  const [again, setAgain] = useState(false);
+  const [again, setAgain] = useState<'no' | 'when-available' | 'said'>(quota?.state === 'limited' || quota?.state === 'paused' ? 'when-available' : 'no');
   if (seen !== quota?.state) {
-    const limited = (s: string | undefined) => s === 'limited' || s === 'paused';
     setSeen(quota?.state);
-    setAgain(quota?.state === 'available' && (limited(seen) || (again && seen === 'unknown')));
+    if (quota?.state === 'limited' || quota?.state === 'paused') setAgain('when-available');
+    else if (quota?.state === 'available') setAgain(again === 'when-available' ? 'said' : 'no');
+    else if (again === 'said') setAgain('no');
   }
-  const [device] = useState(() => Date.now() / 1000);
+  // the device's day, moving while a time is said
+  const [device, setDevice] = useState(() => Date.now() / 1000);
+  const dated = quota?.until != null && nowS == null;
+  useEffect(() => {
+    if (!dated) return undefined;
+    const id = setInterval(() => setDevice(Date.now() / 1000), 60_000);
+    return () => clearInterval(id);
+  }, [dated]);
   const lines = linesOf(quota, { stillReads, nowS: nowS ?? device, locale });
   return (
     <>
@@ -83,10 +95,10 @@ export function ReaderQuotaNotice ({ quota, what, children, stillReads = true, n
         role='status'
         aria-live='polite'
         tabIndex={-1}
-        className={cx(muted, lines.length > 0 || again ? className : '', 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500')}
+        className={cx(muted, lines.length > 0 || again === 'said' ? className : '', 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500')}
         {...(lines.length > 0 ? { 'data-reader-quota': quota?.state } : {})}
       >
-        {lines.length > 0 ? lines.map((t) => <p key={t}>{t}</p>) : again ? <p data-reader-quota='again'>{tx('quota.availableAgain')}</p> : null}
+        {lines.length > 0 ? lines.map((t) => <p key={t}>{t}</p>) : again === 'said' ? <p data-reader-quota='again'>{tx('quota.availableAgain')}</p> : null}
       </div>
     </>
   );

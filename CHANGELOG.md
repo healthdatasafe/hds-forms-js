@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-12-03
+
+### Fixed (plan 128 phase Q, Q1: Fable's review of 0.83.0)
+
+- `ReaderQuotaNotice`: a limit on charts alone never says the whole limit is reached (new key `quota.limited.charts`); the focus
+  is taken only when it was lost with the control; "available again" is said over a state that ended by itself too, and once;
+  `stillReads` also covers charts alone; the day is the device's as it moves.
+- `useReaderQuota`: no timer without a source; a `server.fetch` written inline does not start the poll again.
+- Texts: it `quota.notBefore`, pt-BR `quota.stillReads.*`.
+
 ## [0.83.0] - 2026-12-03
 
 Needs hds-lib ≥ **2.113.0** (peer range raised: `readerQuota`). Nothing changes for a host that does not use it.
