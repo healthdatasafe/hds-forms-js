@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-03
+
+Needs hds-lib ≥ **2.113.0** (peer range raised: `readerQuota`). Nothing changes for a host that does not use it.
+
+### Added (plan 128 phase Q, Q1: the Reader's quota state, said up front)
+
+- **`useReaderQuota({ statuses, isChart, managed, envelope, server })`**: what the Reader can be asked now, from what a host has:
+  the latest statuses of its Reader conversation (a fresh hold), her own connection (her month and a pause, her managed store,
+  read again every 5 minutes and when she comes back to the page), a session's answer, or the sessions server's `GET /state`
+  (polled every 30 s). Returns `{ quota, allows, refresh }`. Never `available` unless the engine says it; with nothing known,
+  everything is offered and the server decides; a PDF is always offered.
+- **`ReaderQuotaNotice`**: in the place of a control that would only wait, the reason and from which day, announced politely
+  (`role="status"`); the control comes back by itself; the focus of a control withdrawn goes to the reason. Limited for charts
+  only, a picture control stays with the line.
+- Texts `quota.*` in en, fr, es, it and pt-BR; no hour, no count. `hold.*` stays the document's. The gauge comes later (Q3).
+
 ## [0.82.0] - 2026-12-03
 
 Needs hds-lib ≥ **2.110.0** (peer range raised: `listConversationItems` `abouts` and its one query per document; an
