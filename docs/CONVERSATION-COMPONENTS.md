@@ -360,7 +360,7 @@ document, {label}", the page a `role=img`, loading and errors a `role=status`. A
 ```tsx
 // her app's chat with the Reader: the statuses of that relationship's documents, and her own connection
 const statuses = useMemo(() => documents.filter(d => d.rel.accessId === readerRel.accessId).map(d => d.status), [documents, readerRel]);
-const { quota, allows } = useReaderQuota({ statuses, managed: connection });
+const { quota, allows } = useReaderQuota({ statuses, service: conversations.serviceStates[rel.accessId], managed: connection });
 <ReaderQuotaNotice quota={quota} what='picture' locale={locale}><button onClick={scan}>Scan</button></ReaderQuotaNotice>
 // a professional: `isChart` for the checks' documents, the whole control withdrawn, before a picture is copied
 <ReaderQuotaNotice quota={quota} what='chart' stillReads={false}><button onClick={open}>Read a chart</button></ReaderQuotaNotice>
@@ -454,7 +454,8 @@ const { documents } = useDocumentConversations(connection, rels, { alertEventsKe
 
 **State:** `documents` (per document: `key`, `rel`, `about`, `conversation`, `status`, `notices`, `engines` (the
 vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her answers with their document),
-`looseNotices` (notices about no shared document), `failed`, `reload()`.
+`looseNotices` (notices about no shared document), `serviceStates` (0.84.0: what each contact last said it can be asked, by
+`accessId`, for `useReaderQuota`; never shown as a line), `failed`, `reload()`.
 
 **Actions** (`doc.actions`, `ConversationActions`): `confirm`, `correct`, `dismiss`, `answer`, `confirmDocument`,
 `skipDocument`; each takes `shownAt` and a trailing `note`, writes through hds-lib, then reads the conversation again.

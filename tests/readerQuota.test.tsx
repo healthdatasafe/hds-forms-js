@@ -50,6 +50,33 @@ describe('[RQH] useReaderQuota', () => {
     expect((await p.at(15_000)).quota.state).toBe('unknown');
   });
 
+  const svc = (o: Record<string, unknown>, time = s()): any => ({ alertEventId: 'svc' + String(o.version), kind: 'service-state', hds: { kind: 'service-state', ...o }, time, direction: 'received', from: null });
+
+  it('[RQH5] what the Reader says up front: limited with no document, lifted live with no reload, an older version ignored', async () => {
+    const p = probe();
+    const limited = svc({ state: 'limited', reason: 'daily-limit', what: ['picture'], scope: 'system', until: MIDNIGHT, version: 5 });
+    const r = await p.run({ statuses: [], service: limited });
+    expect([r.quota.state, r.quota.until, r.allows('picture'), r.allows('pdf')]).toEqual(['limited', MIDNIGHT, false, true]);
+    const managed = { api: async () => [{ error: { id: 'unknown-referenced-resource' } }] };
+    const lifted = await p.run({ statuses: [held('d1', s() - 600)], service: svc({ state: 'available', version: 6 }), managed });
+    expect([lifted.quota.state, lifted.allows('picture')]).toEqual(['available', true]);
+    expect((await p.at(615_000)).quota.state).toBe('unknown');
+    expect((await p.run({ statuses: [held('d1', s())], service: svc({ state: 'available', version: 6 }, s() - 60), managed })).allows('picture')).toBe(false);
+    await p.run({ service: limited });
+    vi.setSystemTime(MIDNIGHT * 1000);
+    expect((await p.at(15_000)).allows('picture')).toBe(true);
+  });
+
+  it('[RQH6] paused with no end: 25 h, then nothing is claimed; charts alone withdraw a chart only', async () => {
+    const p = probe();
+    const paused = svc({ state: 'paused', reason: 'paused', version: 5 });
+    expect((await p.run({ service: paused })).quota.state).toBe('paused');
+    vi.setSystemTime(T0 + 25 * 3600_000 + 2000);
+    expect((await p.at(15_000)).quota.state).toBe('unknown');
+    const charts = await p.run({ service: svc({ state: 'limited', what: ['chart'], version: 7 }) });
+    expect([charts.allows('chart'), charts.allows('picture')]).toEqual([false, true]);
+  });
+
   it('[RQH3] her managed store: paused at once, lifted within 5 minutes or when she comes back to the page', async () => {
     let active = false;
     const reads: string[] = [];

@@ -12,6 +12,11 @@ export interface ReaderQuotaSources {
    * they change; a hold that ends lifts it
    */
   statuses?: ReadonlyArray<ConversationAlert | null | undefined> | null;
+  /**
+   * What the Reader last said it can be asked (`useDocumentConversations().serviceStates[accessId]`, that relationship's only;
+   * data-model 4.75.0): limited, paused or available, said up front and lifted live. A hold said before it counts no more
+   */
+  service?: ConversationAlert | null;
   /** The documents known to be charts (a professional's checks): a chart held proves nothing of a single page */
   isChart?: (about: string) => boolean;
   /**
@@ -46,7 +51,7 @@ const shown = (): boolean => typeof document === 'undefined' || document.visibil
  * wait: pass the sources it has, show `ReaderQuotaNotice` in place of what `allows` refuses. Nothing here ever says
  * `available` unless the engine did; with no source, or none that answers, everything is offered and the server decides.
  */
-export function useReaderQuota ({ statuses, isChart, managed, envelope, server }: ReaderQuotaSources): ReaderQuotaResult {
+export function useReaderQuota ({ statuses, service, isChart, managed, envelope, server }: ReaderQuotaSources): ReaderQuotaResult {
   const [now, setNow] = useState(nowS);
   const [fromStore, setFromStore] = useState<{ of: ManagedConnection; quota: ReaderQuotaState } | null>(null);
   const [fromServer, setFromServer] = useState<{ of: string; got: FetchedReaderQuota } | null>(null);
@@ -54,7 +59,7 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   // a state ends by itself (its `until`, its trust): looked at again every 15 s
-  const used = statuses != null || managed != null || envelope?.quota != null || server != null;
+  const used = statuses != null || service != null || managed != null || envelope?.quota != null || server != null;
   useEffect(() => {
     if (!used) return undefined;
     const id = setInterval(() => setNow(nowS()), 15_000);
@@ -117,15 +122,15 @@ export function useReaderQuota ({ statuses, isChart, managed, envelope, server }
   const quota = useMemo(() => {
     const at = Math.floor(now);
     const list: ReaderQuotaState[] = [];
-    if (statuses != null) {
-      const alerts = statuses.filter((s): s is ConversationAlert => s != null);
+    if (statuses != null || service != null) {
+      const alerts = [...(statuses ?? []), service].filter((s): s is ConversationAlert => s != null);
       list.push(readerQuota.fromConversation(alerts, { nowS: at, ...(isChart != null ? { isChart } : {}) }));
     }
     if (managed != null && fromStore?.of === managed) list.push(readerQuota.current(fromStore.quota, { nowS: at, trustS: MANAGED_TRUST_S }));
     if (quotaOf != null && answer != null) list.push(readerQuota.current(answer.quota, { nowS: at }));
     if (baseUrl != null && key != null && fromServer?.of === `${baseUrl} ${key}`) list.push(readerQuota.current(fromServer.got.quota, { nowS: at }));
     return readerQuota.merge(list, { nowS: at });
-  }, [now, statuses, isChart, managed, fromStore, quotaOf, answer, baseUrl, key, fromServer]);
+  }, [now, statuses, service, isChart, managed, fromStore, quotaOf, answer, baseUrl, key, fromServer]);
 
   return { quota, allows: (what) => readerQuota.allows(quota, what), refresh };
 }
