@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Lint: the React Compiler rules `purity` and `globals` are back on (B-2026-12-01-4). `EventDurationInput` reads the
+  time in an event handler (marked); `globals` stays off in tests. No code change.
+
 ## [0.81.0] - 2026-12-02
 
 Needs hds-lib ≥ **2.108.1** (peer range raised: the line that explains a row's pre-filled day mirrors its rule for the

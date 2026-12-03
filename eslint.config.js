@@ -24,10 +24,9 @@ export default [
       // react-hooks 5 rule set. They flag real places (refs 30, set-state-in-effect 6, globals 3,
       // immutability 2, purity 1 on 2026-12-01); fixing them changes behaviour, so it is its own task.
       // immutability is back on (B-2026-12-01-4, 2026-12-02): QuestionnaireBuilder edits its document in place, justified there.
+      // purity and globals too (2026-12-03); globals stays off in tests only (below).
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/refs': 'off',
-      'react-hooks/purity': 'off',
-      'react-hooks/globals': 'off',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       '@typescript-eslint/no-unused-vars': ['warn', {
         argsIgnorePattern: '^_',
@@ -42,5 +41,10 @@ export default [
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off'
     }
+  },
+  // a test's probe component hands what a hook returns to the test through a variable of the test (B-2026-12-01-4)
+  {
+    files: ['tests/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    rules: { 'react-hooks/globals': 'off' }
   }
 ];
