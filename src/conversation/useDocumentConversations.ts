@@ -48,6 +48,11 @@ export interface DocumentConversationsState {
   answers: Array<{ item: ConversationItem; document: DocumentConversationData }>;
   /** Notices about no document (`typed-text-not-read`) */
   looseNotices: ConversationAlert[];
+  /**
+   * What each contact last said it can be asked (0.84.0, data-model 4.75.0, `service-state`), by the relationship's `accessId`:
+   * the alert with the highest `version`. For `useReaderQuota({ service })`, never a line of the conversation
+   */
+  serviceStates: Record<string, ConversationAlert>;
   failed: boolean;
   reload: () => void;
 }
@@ -285,11 +290,14 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     const documents: DocumentConversationData[] = [];
     const answers: DocumentConversationsState['answers'] = [];
     const looseNotices: ConversationAlert[] = [];
-    if (connection == null || reads == null || reads.key !== readKey) return { documents, answers, looseNotices };
+    const serviceStates: Record<string, ConversationAlert> = {};
+    if (connection == null || reads == null || reads.key !== readKey) return { documents, answers, looseNotices, serviceStates };
     for (const { rel, alerts, items, abouts, documents: docEvents, streamIds } of reads.list) {
       const fromContact = alerts.filter((a) => a.direction === 'received');
       const allowed = (about: string): boolean => (sharedIn.get(rel.localCollectorStreamId!)?.has(about) ?? false) || grantReads(rel, streamIds[about]);
       for (const a of fromContact) if (a.kind === 'notice' && a.hds.about == null) looseNotices.push(a);
+      const said = cmcConversation.serviceStateOf(fromContact);
+      if (said != null) serviceStates[rel.accessId] = said;
       const engines = cmcConversation.vouchedEnginesFor(rel.appCode);
       for (const about of abouts) {
         if (!allowed(about)) continue;
@@ -318,7 +326,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
         for (const item of conversation.answers) answers.push({ item, document: doc });
       }
     }
-    return { documents, answers, looseNotices };
+    return { documents, answers, looseNotices, serviceStates };
   }, [connection, reads, readKey, sharedIn, reload, autoDuplicates, managed, managedRole, dupDone, provision]);
 
   useEffect(() => {

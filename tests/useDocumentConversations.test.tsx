@@ -171,6 +171,18 @@ describe('useDocumentConversations: the documents a host shows (`abouts`, 0.82.0
     expect(state.documents.map(seen)).toEqual(every.documents.map(seen));
   });
 
+  it('[SVS1] what the contact says it can be asked (0.84.0): the highest version received, by relationship; no entry, no notice', async () => {
+    const svc = (id: string, version: number, time: number, direction = 'received') => ({ alertEventId: id, kind: 'service-state', hds: { kind: 'service-state', state: 'available', version }, time, direction, from: null });
+    await show();
+    expect(state.serviceStates).toEqual({});
+    const before = state;
+    lib.alerts = [...lib.alerts, svc('v7', 7, 4), svc('v6', 6, 5), svc('v9', 9, 6, 'sent')];
+    await act(async () => { state.reload(); });
+    expect(Object.entries(state.serviceStates).map(([id, a]) => [id, a.alertEventId])).toEqual([[rel(perms).accessId, 'v7']]);
+    expect(state.looseNotices).toEqual(before.looseNotices);
+    expect(state.documents.map(seen)).toEqual(before.documents.map(seen));
+  });
+
   it('[ABT2] none shown: no item read, no document read, no entry; the notices about no document still', async () => {
     await show([]);
     expect(lastRead()).toEqual({ abouts: [] });

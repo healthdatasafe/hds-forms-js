@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-03
+
+Needs hds-lib ≥ **2.114.0** (peer range raised: `cmcConversation.serviceStateOf`).
+
+### Added (plan 128 phase Q, Q2: the Reader's state said in its conversation, read live)
+
+- `useDocumentConversations`: `serviceStates`, what each contact last said it can be asked (data-model 4.75.0, the alert
+  `service-state`), by `accessId`. No line of the conversation, no notice.
+- `useReaderQuota({ service })`: limited or paused before anything is shared, `available` when it lifts, with the holds said
+  since and the managed store. Pass `service: conversations.serviceStates[rel.accessId]`.
+
 ## [0.83.1] - 2026-12-03
 
 ### Fixed (plan 128 phase Q, Q1: Fable's review of 0.83.0)
