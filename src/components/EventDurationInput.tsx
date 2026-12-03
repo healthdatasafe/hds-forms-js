@@ -152,6 +152,8 @@ export function EventDurationInput ({
     }
     // endTime
     const endSec = Math.floor(new Date(nextEnd).getTime() / 1000);
+    // emitForMode runs from event handlers only (a pick, a typed length or end), never during a render
+    // eslint-disable-next-line react-hooks/purity
     const startSec = eventTime ?? Math.floor(Date.now() / 1000);
     if (!Number.isFinite(endSec) || endSec <= startSec) { setTooLong(false); return onChange(undefined); }
     const sec = endSec - startSec;
