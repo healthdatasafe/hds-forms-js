@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-03
+
+Needs hds-lib ≥ **2.115.1** (peer range raised).
+
+### Fixed (plan 128: the engine v0.62.0 gate)
+
+- `DocumentConversationData.gone`: the document is deleted or trashed. A host leaves it out of `useReaderQuota({ statuses })`: the
+  hold of a document that is gone said limited until the day's end. A document taken back was already out of the list.
+- Setting aside more than 200 boxes at once (`actions.dismiss`): hds-lib 2.115.1 answers them by 200, and a batch that fails is told (`dismiss` is not ok).
+
 ## [0.84.0] - 2026-12-03
 
 Needs hds-lib ≥ **2.114.0** (peer range raised: `cmcConversation.serviceStateOf`).
