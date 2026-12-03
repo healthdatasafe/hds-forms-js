@@ -425,7 +425,15 @@ confirmed by a delegate with that role, data-model 4.63.0; `true` or no role ref
 `canConfirm: false`. Either way the actions carry `managed`, a delegate's `not-mine` once a value is written answers
 `delegate-not-mine`, and `ChartReview` offers no "Replace with the chart's". `ManagedLine` shows the line above the
 values. A delegate works with a contact only once she granted it its children and shared child: hds-lib
-`prepareForDelegates`, in her own session).
+`prepareForDelegates`, in her own session), `abouts?` (0.82.0, hds-lib ≥ 2.110.0: the document ids a host shows, e.g.
+`[documentId]` on a page about one document; only their items are read, one platform query per document, only they get
+an entry and the automatic checks; the entries are the ones a read of every document gives for them. A thread or list
+of every document leaves it out).
+
+```tsx
+// a page about one document: one query for its items, not every page of the relationship
+const { documents } = useDocumentConversations(connection, rels, { alertEventsKey, documentAlerts, abouts: [documentId] });
+```
 
 **State:** `documents` (per document: `key`, `rel`, `about`, `conversation`, `status`, `notices`, `engines` (the
 vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her answers with their document),

@@ -11,6 +11,8 @@ import type { ConversationRel, DocumentConversationsState } from '../src/convers
 const lib = vi.hoisted(() => ({
   alerts: [] as any[],
   items: [] as any[],
+  /** The options of each `listConversationItems` call */
+  itemReads: [] as unknown[],
   removeNotes: vi.fn(async () => []),
   accept: vi.fn(),
   answerQuestion: vi.fn(async () => ({ answerEventId: 'a', alertEventId: 'b', action: 'not-mine', written: [], deletedValueIds: [] })),
@@ -28,7 +30,8 @@ vi.mock('hds-lib', async (importOriginal) => {
       autoConfirmIdentity: lib.autoConfirm,
       listConversationAlerts: async () => lib.alerts,
       conversationStreamsFor: async () => ({ received: 'conv-aaaaaaaaaaaa', sent: 'conv-bbbbbbbbbbbb' }),
-      listConversationItems: async () => lib.items,
+      // as an hds-lib before 2.110.0: every document's items, whatever `abouts`
+      listConversationItems: async (_c: unknown, _s: unknown, o?: unknown) => { lib.itemReads.push(o); return lib.items; },
       removeNotes: lib.removeNotes,
       acceptProposedValues: lib.accept,
       answerQuestion: lib.answerQuestion,
@@ -123,6 +126,57 @@ describe('useDocumentConversations: the documents a contact may talk about (R11)
     lib.items = [{ ...question, id: 'p1', kind: 'proposed-document', content: { kind: 'proposed-document', about: DOC, candidateId: 'd1', document: { time: 1773316800, kind: 'laboratory-report' }, status: 'clear' } }];
     await act(async () => { state.reload(); });
     expect(state.documents[0].document).toEqual(one.event);
+  });
+});
+
+describe('useDocumentConversations: the documents a host shows (`abouts`, 0.82.0)', () => {
+  const DOC2 = 'docevent0002';
+  const perms = [{ streamId: 'documents', level: 'read' }];
+  const loose = { alertEventId: 'ln', kind: 'notice', hds: { kind: 'notice', code: 'typed-text-not-read' }, time: 3, direction: 'received', from: { username: 'c', host: '' } };
+  function Shown ({ abouts }: { abouts?: string[] }) {
+    state = useDocumentConversations(connection, [rel(perms)], { alertEventsKey: '', documentAlerts: NONE, autoConfirmIdentity: false, ...(abouts != null ? { abouts } : {}) });
+    return null;
+  }
+  async function show (abouts?: string[]): Promise<void> {
+    root ??= createRoot(document.createElement('div'));
+    await act(async () => { root!.render(<Shown abouts={abouts != null ? [...abouts] : undefined} />); });
+  }
+  // what a host sees of an entry (its actions are new functions on each read)
+  const seen = (d: any) => ({ ...d, actions: undefined, rel: undefined });
+  const answered = (s: DocumentConversationsState) => s.answers.map((a) => [a.item.id, a.document.about]);
+
+  const lastRead = (): unknown => lib.itemReads.at(-1);
+  beforeEach(() => {
+    lib.itemReads = [];
+    lib.alerts = [status, { ...status, alertEventId: 'st2', hds: { ...status.hds, about: DOC2 } }, loose];
+    lib.items = [question, noted, { ...question, id: 'q2', about: DOC2, created: 3, content: { ...question.content, about: DOC2 } }];
+  });
+
+  it('[ABT1] only the documents shown: their items asked, their document read, the entries a read of every document gives', async () => {
+    await show();
+    const every = state;
+    expect(every.documents.map((d) => d.about)).toEqual([DOC, DOC2]);
+    expect(lastRead()).toEqual({});
+    for (const [i, about] of [DOC, DOC2].entries()) {
+      act(() => root?.unmount()); root = null;
+      api.mockClear();
+      await show([about]);
+      expect(lastRead()).toEqual({ abouts: [about] });
+      expect(api.mock.calls).toEqual([[[{ method: 'events.getOne', params: { id: about } }]]]);
+      expect(state.documents.map(seen)).toEqual([seen(every.documents[i])]);
+      expect(answered(state)).toEqual(answered(every).filter(([, a]) => a === about));
+      expect(state.looseNotices).toEqual(every.looseNotices);
+    }
+    await show([DOC2, DOC]);
+    expect(state.documents.map(seen)).toEqual(every.documents.map(seen));
+  });
+
+  it('[ABT2] none shown: no item read, no document read, no entry; the notices about no document still', async () => {
+    await show([]);
+    expect(lastRead()).toEqual({ abouts: [] });
+    expect(api).not.toHaveBeenCalled();
+    expect(state.documents).toEqual([]);
+    expect(state.looseNotices.map((a) => a.alertEventId)).toEqual(['ln']);
   });
 });
 

@@ -80,6 +80,14 @@ export interface DocumentConversationsOptions {
    * values). A delegate corrects a written value by curation.
    */
   managed?: boolean | { role: string };
+  /**
+   * 0.82.0 (hds-lib 2.110.0): the documents (event ids) a host shows, e.g. `[documentId]` on a page about one document.
+   * Only their items are read (hds-lib asks the platform for each document's items, `listConversationItems` `abouts`),
+   * only they get an entry, and the automatic steps (duplicates, profile match, proposed documents, notes) run for
+   * them only. The entries are those a read of every document gives for them. Absent or null: every document of the
+   * relationships, as before.
+   */
+  abouts?: readonly string[] | null;
 }
 
 const SETTLED = new Set(['awaiting-answers', 'done']);
@@ -108,7 +116,10 @@ function duplicateKeys (d: { key: string; status: ConversationAlert | null; conv
 interface Read {
   rel: ConversationRel;
   alerts: ConversationAlert[];
+  /** The items of the documents read (of `abouts` when given) */
   items: ConversationItem[];
+  /** The documents the conversation is about (`aboutsOf`), of `abouts` when given */
+  abouts: string[];
   /** The documents the contact proposed a date and kind for, by id */
   documents: Record<string, DocumentEvent>;
   /** Where each document is, by id: null when it is gone, absent when it was not read */
@@ -171,6 +182,10 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const relKey = rels.map((r) => `${r.accessId}:${r.localCollectorStreamId ?? ''}:${r.grantedPermissions.map((p) => `${p.streamId ?? ''}=${p.level ?? ''}`).join(',')}`).join('|');
   const relsRef = useRef(rels);
   relsRef.current = rels;
+  // the documents shown, by value: a list the host rebuilds on each render is the same documents
+  const only = opts.abouts ?? null;
+  const aboutsKey = only == null ? '*' : JSON.stringify([...new Set(only)].sort());
+  const readKey = `${relKey}#${aboutsKey}`;
 
   // R11: the documents each relationship may talk about: shared in it now, or read by its grant
   const sharedIn = useMemo(() => {
@@ -188,14 +203,28 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   useEffect(() => {
     const withChannel = relsRef.current.filter((r) => r.localCollectorStreamId != null);
     if (connection == null || withChannel.length === 0) { setReads(null); return; }
+    const shown: Set<string> | null = aboutsKey === '*' ? null : new Set(JSON.parse(aboutsKey) as string[]);
     let cancelled = false;
     (async () => {
       try {
-        const list: Read[] = [];
         let granted = false;
-        for (const rel of withChannel) {
-          const alerts = await cmcConversation.listConversationAlerts(connection, rel.localCollectorStreamId!);
-          let streams = await cmcConversation.conversationStreamsFor(connection, rel.accessId);
+        type DocumentRead = Array<{ event?: DocumentEvent; error?: { id?: string } }> | null;
+        const readDocuments = async (ids: string[]): Promise<DocumentRead> => {
+          try {
+            return await connection.api(ids.map((id) => ({ method: 'events.getOne', params: { id } })) as any) as DocumentRead;
+          } catch (e) {
+            console.warn('[conversation] documents not read:', e);
+            return null;
+          }
+        };
+        // the relationships read together, each one's alerts and children together, and the documents shown with them
+        const list: Read[] = await Promise.all(withChannel.map(async (rel): Promise<Read> => {
+          const [alerts, found, shownRead] = await Promise.all([
+            cmcConversation.listConversationAlerts(connection, rel.localCollectorStreamId!),
+            cmcConversation.conversationStreamsFor(connection, rel.accessId),
+            shown != null && shown.size > 0 ? readDocuments([...shown]) : Promise.resolve(null)
+          ]);
+          let streams = found;
           if (streams == null && alerts.some((a) => a.direction === 'received') && !ensured.current.has(rel.accessId)) {
             ensured.current.add(rel.accessId);
             try {
@@ -206,30 +235,31 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
               console.warn('[conversation] children not created:', e);
             }
           }
-          const items = streams != null ? await cmcConversation.listConversationItems(connection, streams) : [];
+          const read = streams != null ? await cmcConversation.listConversationItems(connection, streams, shown != null ? { abouts: [...shown] } : {}) : [];
+          // an hds-lib before 2.110.0 reads every document: kept to those shown here
+          const items = shown != null ? read.filter((i) => shown.has(i.about)) : read;
           // a proposed document is a step only against the document itself (which fields still wait on it)
           const documents: Record<string, DocumentEvent> = {};
           const proposed = new Set(items.filter((i) => i.kind === 'proposed-document').map((i) => i.about));
           // R11: whether the grant reads a document depends on the streams it is in
           const streamIds: Read['streamIds'] = {};
-          const abouts = [...aboutsOf(alerts, items)];
+          const abouts = [...aboutsOf(alerts, items)].filter((about) => shown == null || shown.has(about));
           if (abouts.length > 0) {
-            try {
-              const results = await connection.api(abouts.map((id) => ({ method: 'events.getOne', params: { id } })) as any) as Array<{ event?: DocumentEvent; error?: { id?: string } }>;
-              abouts.forEach((about, i) => {
-                const { event, error } = results[i] ?? {};
+            const ids = shown != null ? [...shown] : abouts;
+            const results = shown != null ? shownRead : await readDocuments(abouts);
+            if (results != null) {
+              for (const about of abouts) {
+                const { event, error } = results[ids.indexOf(about)] ?? {};
                 if (event?.streamIds != null) streamIds[about] = event.streamIds;
                 else if (event != null || error?.id === 'unknown-resource') streamIds[about] = null;
                 else console.warn('[conversation] document not read:', error);
                 if (event != null && proposed.has(about)) documents[about] = event;
-              });
-            } catch (e) {
-              console.warn('[conversation] documents not read:', e);
+              }
             }
           }
-          list.push({ rel, alerts, items, documents, streamIds });
-        }
-        if (!cancelled) { setReads({ key: relKey, list }); setFailed(false); }
+          return { rel, alerts, items, abouts, documents, streamIds };
+        }));
+        if (!cancelled) { setReads({ key: readKey, list }); setFailed(false); }
         if (granted) await grantedRef.current?.();
       } catch (e) {
         console.warn('[conversation] not read:', e);
@@ -239,7 +269,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     const onVisible = (): void => { if (document.visibilityState === 'visible') reload(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); };
-  }, [connection, relKey, sharedKey, opts.alertEventsKey, version, reload]);
+  }, [connection, readKey, aboutsKey, sharedKey, opts.alertEventsKey, version, reload]);
 
   const autoDuplicates = opts.autoMarkDuplicates !== false;
   const managedRole = typeof opts.managed === 'object' && opts.managed != null && typeof opts.managed.role === 'string' && opts.managed.role !== '' ? opts.managed.role : null;
@@ -252,13 +282,13 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     const documents: DocumentConversationData[] = [];
     const answers: DocumentConversationsState['answers'] = [];
     const looseNotices: ConversationAlert[] = [];
-    if (connection == null || reads == null || reads.key !== relKey) return { documents, answers, looseNotices };
-    for (const { rel, alerts, items, documents: docEvents, streamIds } of reads.list) {
+    if (connection == null || reads == null || reads.key !== readKey) return { documents, answers, looseNotices };
+    for (const { rel, alerts, items, abouts, documents: docEvents, streamIds } of reads.list) {
       const fromContact = alerts.filter((a) => a.direction === 'received');
       const allowed = (about: string): boolean => (sharedIn.get(rel.localCollectorStreamId!)?.has(about) ?? false) || grantReads(rel, streamIds[about]);
       for (const a of fromContact) if (a.kind === 'notice' && a.hds.about == null) looseNotices.push(a);
       const engines = cmcConversation.vouchedEnginesFor(rel.appCode);
-      for (const about of aboutsOf(alerts, items)) {
+      for (const about of abouts) {
         if (!allowed(about)) continue;
         const conversation = cmcConversation.conversationOf(items, about);
         const mine = fromContact.filter((a) => a.hds.about === about);
@@ -285,7 +315,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     }
     return { documents, answers, looseNotices };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `checked` re-reads dupDone (a ref) after a check
-  }, [connection, reads, relKey, sharedIn, reload, autoDuplicates, managed, managedRole, checked]);
+  }, [connection, reads, readKey, sharedIn, reload, autoDuplicates, managed, managedRole, checked]);
 
   useEffect(() => {
     if (!autoDuplicates || connection == null) return;
