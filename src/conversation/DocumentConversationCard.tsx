@@ -11,7 +11,7 @@ import { conversationProgress } from './nextStep';
 import { TaskStatusLine } from './ConversationBubbles';
 import type { ConversationViewer } from './answers';
 import { AnchoredDocumentView } from './AnchoredDocumentView';
-import { anchorOn, batchCandidates, isWritten, rowBlock, shownAtOf } from './rowBlock';
+import { anchorOn, batchCandidates, isWritten, rowBlock, shownAtOf, undatedTwinsOf } from './rowBlock';
 import { ValueLine, ValueReview } from './ValueParts';
 import { confirmsValues, useConversationRun, type ConversationActions } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
@@ -106,7 +106,9 @@ export function DocumentConversationCard ({
   const batch = batchCandidates(conv, engines, blockOpts);
   const pvOf = (candidateId: unknown): ProposedValueView | null => conv.proposedValues.find((p) => p.candidateId === candidateId) ?? null;
   // a replaced value is shown once, through what replaced it
-  const shownValues = conv.proposedValues.filter((p) => p.state !== 'replaced');
+  // 0.87.1: nor the undated twin of a box proposed again on its day
+  const twins = undatedTwinsOf(conv);
+  const shownValues = conv.proposedValues.filter((p) => p.state !== 'replaced' && !twins.has(p.candidateId));
   // the same total as the status bubble above (B-2026-11-27-32)
   const picture = pictureText(conv, conversationProgress(conv, engines, { status: workStatus ?? null }).values);
   const notReadBoxes = notReadText(conv);
@@ -124,7 +126,7 @@ export function DocumentConversationCard ({
   const asked = new Set<string>();
   for (const pv of shownValues) {
     if (pv.state !== 'open' || !cmcConversation.isAsk(pv.item.content) || asked.has(pv.candidateId)) continue;
-    const box = cmcConversation.askBoxOf(conv, pv).filter((p) => p.state === 'open');
+    const box = cmcConversation.askBoxOf(conv, pv).filter((p) => p.state === 'open' && !twins.has(p.candidateId));
     for (const p of box) asked.add(p.candidateId);
     askCardOf.set(pv.candidateId, box);
   }

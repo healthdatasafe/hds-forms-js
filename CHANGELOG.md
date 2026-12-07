@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.87.1] - 2026-12-07
+
+Works with hds-lib ≥ 2.121.0, as 0.87.0.
+
+### Fixed (plan 128 D110, seen live on engine v0.71.0, Easy-Monitor f21)
+
+- **A box proposed again on its day kept its undated twin.** After her row's day, the contact proposes the row's boxes again,
+  dated, while the undated candidates are still there until the work is done. The box then held both: the `AskCard` listed the
+  reading twice and, its undated twin counting, offered no answer at all ("the days of this row are not placed yet"), until a
+  reload; a plain box listed its value twice. Now `undatedTwinsOf(conversation)` names the undated values of a box that also has a
+  dated one, and they are left out of `chartDraftOf` (`candidateIds`, `askIds`, the row's undated flag), `DocumentConversationCard`,
+  `nextStep` and `conversationProgress`; `AskCard` itself asks only the dated ones when given both (a host passing hds-lib's
+  `askBoxOf` as it is).
+
 ## [0.87.0] - 2026-12-07
 
 Needs hds-lib ≥ **2.121.0** (peer range raised: `cmcConversation.isAsk`, `askBoxOf`, `proposalRefusal(…, { ask })`).

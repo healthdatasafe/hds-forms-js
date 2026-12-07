@@ -2,7 +2,7 @@ import { cmcConversation, getHDSModel } from 'hds-lib';
 import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { ChartDraftRow, DraftState } from 'hds-feminine-cycle-ui';
 import { boxKey, gridRowKey, notRead } from './labels';
-import { anchorOn } from './rowBlock';
+import { anchorOn, undatedTwinsOf } from './rowBlock';
 import { localToday } from './rowDaySuggestion';
 
 /** Where a box or a row is on the document (a proposed value's `anchor`, a question's `context.anchor`) */
@@ -201,9 +201,11 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     return box;
   };
 
+  // 0.87.1: a box re-proposed on its day keeps no undated twin on the chart
+  const twins = undatedTwinsOf(conv);
   for (const pv of conv.proposedValues) {
     const c = pv.item.content;
-    if (c.grid == null) continue;
+    if (c.grid == null || twins.has(pv.candidateId)) continue;
     // a day she answered already (in her record, set aside, asked for) is not drawn as a draft, but the row goes on to
     // it: her records on that day are drawn there
     rowOf(pv);
