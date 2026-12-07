@@ -551,7 +551,7 @@ describe('[CHART] ChartReview: the chart, the day she taps, her answers', () => 
       await render(review(a, { onSelect }));
       await click(dayButton(0, 3));
       expect(onSelect).toHaveBeenLastCalledWith({
-        cycleId: expect.any(String), day: 3, date: '2026-01-07', candidateIds: ['a3', 'a3b'], notReadIds: [],
+        cycleId: expect.any(String), day: 3, date: '2026-01-07', candidateIds: ['a3', 'a3b'], notReadIds: [], askIds: [],
         anchor: expect.objectContaining({ attachmentId: 'att1', page: 1, bbox: [6, 85, 2, 4] })
       });
       expect(cycles()[0].contains(detail())).toBe(true);

@@ -19,6 +19,11 @@ export interface ChartDayRef {
   candidateIds: string[];
   /** The parts of the box not read (`unmapped`, `not-read`), not answered yet */
   notReadIds: string[];
+  /**
+   * 0.87.0 (data-model 4.77.0, D110): the parts of a box the chart marks unsure (status `ask`), not answered yet: asked on
+   * their own card, never in `candidateIds`, so no row's, day's or batch's confirm reaches them
+   */
+  askIds: string[];
   anchor: ChartAnchor | null;
   attachmentId: string | null;
 }
@@ -101,6 +106,19 @@ export function boxAt (draft: ConversationChartDraft, at: { attachmentId?: strin
   return best?.sel ?? null;
 }
 
+/**
+ * The day of a box of a dated grid, `YYYY-MM-DD` (0.87.0): its proposal's, else her day of its row kept by the contact
+ * (hds-lib `gridRows`, `checking` or `dated`) moved to its column; null when it has none yet. For "Enter this day" on a box
+ * with nothing proposed (a box the chart marks unsure whose readings disagree).
+ */
+export function askBoxDay (conv: DocumentConversation, pv: ProposedValueView): string | null {
+  const c = pv.item.content;
+  if (typeof c.proposal?.time === 'number') return new Date(c.proposal.time * 1000).toISOString().slice(0, 10);
+  const row = cmcConversation.gridRows(conv).find((r) => r.values.includes(pv));
+  if (row?.day == null || row.askedColumn == null || (row.state !== 'checking' && row.state !== 'dated') || !Number.isInteger(c.grid?.column)) return null;
+  return addDays(row.day, c.grid.column - row.askedColumn);
+}
+
 function modelStreamOf (itemKey: string): string | null {
   try {
     return getHDSModel().itemsDefs.forKey(itemKey, false)?.data.streamId ?? null;
@@ -125,7 +143,8 @@ function rowKeyOf (r: cmcConversation.GridRow): string {
 /**
  * A dated grid's proposed values as the rows of a chart draft (hds-feminine-cycle-ui `buildCycleChart({ draftRows })`).
  * Pure. A row per page and `grid.row`, a day per box (`grid.column`); a day is `edited` when a value of it was corrected,
- * `incomplete` when part of the box was not read, `unread` when none of it was, else `draft`. 0.77.0 (data-model 4.66.0):
+ * `incomplete` when part of the box was not read, `unread` when none of it was (0.87.0: or it is asked, `askIds`), else
+ * `draft`. 0.77.0 (data-model 4.66.0):
  * a row is dated from its dated values (`proposal.time`); undated while it has undated values (its day not placed yet);
  * from her kept answer to its `which-row-date` only when it has neither (its boxes not read, after `done`,
  * B-2026-12-01-29). Values skipped, already in her record, asked for or read again are not drawn. Not a dated grid: no
@@ -175,7 +194,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const anchor = anchorOn<ChartAnchor>(c.anchor, conv.about);
     let box = row.boxes.get(column);
     if (box == null) {
-      box = { ref: { candidateIds: [], notReadIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
+      box = { ref: { candidateIds: [], notReadIds: [], askIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
       row.boxes.set(column, box);
     }
     if (box.ref.anchor == null && anchor != null) box.ref = { ...box.ref, anchor, attachmentId: anchor.attachmentId ?? null };
@@ -191,6 +210,11 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     if (notRead(c)) {
       if (pv.state !== 'open') continue;
       boxOf(pv)?.ref.notReadIds.push(pv.candidateId);
+      continue;
+    }
+    // 0.87.0 (4.77.0): a box the chart marks unsure is asked, never proposed; once she confirmed or corrected it, it is drawn
+    if (cmcConversation.isAsk(c) && pv.state === 'open') {
+      boxOf(pv)?.ref.askIds.push(pv.candidateId);
       continue;
     }
     const p = c.proposal;
@@ -231,7 +255,9 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     days.set(row.key, byDay);
     const draftDays = [...row.boxes].sort((a, b) => a[0] - b[0]).map(([day, box]) => {
       const read = box.events.length > 0;
-      const state: DraftState = box.edited ? 'edited' : read && box.ref.notReadIds.length > 0 ? 'incomplete' : read ? 'draft' : 'unread';
+      // a box asked (0.87.0) is drawn as one not read: nothing of it is proposed
+      const asked = box.ref.notReadIds.length > 0 || box.ref.askIds.length > 0;
+      const state: DraftState = box.edited ? 'edited' : read && asked ? 'incomplete' : read ? 'draft' : 'unread';
       byDay.set(day, box.ref);
       return { day, events: box.events, state, ref: box.ref };
     });

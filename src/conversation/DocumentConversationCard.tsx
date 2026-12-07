@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { cmcConversation } from 'hds-lib';
 import type { ConversationAlert, DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { AnchoredDocumentSource } from './AnchoredDocumentView';
+import { AskCard } from './AskCard';
 import type { PdfJsLike } from './pdfjs';
 import { boxMismatchText, gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
 import { QuestionCard, type QuestionAnswer } from './QuestionCard';
@@ -115,6 +117,17 @@ export function DocumentConversationCard ({
   const answerQ = (questionId: string) => (a: QuestionAnswer) => {
     if (actions != null) run('q:' + questionId, () => actions.answer(questionId, a, shownAt));
   };
+  // 0.87.0 (data-model 4.77.0): a box the chart marks unsure has one card, on its first open part; answerable once the
+  // contact waits for her answers and the document is hers (as any value)
+  const askReady = (workStatus === 'awaiting-answers' || workStatus === 'done') && conv.identity !== 'open';
+  const askCardOf = new Map<string, ProposedValueView[]>();
+  const asked = new Set<string>();
+  for (const pv of shownValues) {
+    if (pv.state !== 'open' || !cmcConversation.isAsk(pv.item.content) || asked.has(pv.candidateId)) continue;
+    const box = cmcConversation.askBoxOf(conv, pv).filter((p) => p.state === 'open');
+    for (const p of box) asked.add(p.candidateId);
+    askCardOf.set(pv.candidateId, box);
+  }
 
   return (
     <section className={cx(surfaceClassName ?? card, className)} aria-label={title} data-about={conv.about}>
@@ -166,7 +179,18 @@ export function DocumentConversationCard ({
               return (
                 <li key={pv.item.id} className='rounded-md border border-gray-200 p-3 dark:border-gray-700' data-candidate={pv.candidateId}>
                   <ValueLine pv={pv} block={block} written={written} contactName={contactName} day={valueDayText(pv, conv.proposedValues, locale, conv)} partly={isPartlyRead(pv.item.content, conv)} />
-                  {!open && !written && (pv.state === 'open' || pv.state === 'skipped') && actions != null && (
+                  {viewer === 'person' && askCardOf.has(pv.candidateId) && (
+                    <div className='mt-2' data-ask-of={pv.candidateId}>
+                      <AskCard
+                        asks={askCardOf.get(pv.candidateId)!} can={can && askReady} writes={writes && askReady}
+                        onConfirm={(ids) => { if (actions != null) run('k:' + pv.candidateId, () => actions.confirm(ids, shownAt)); }}
+                        onCorrect={(id, c) => { if (actions != null) run('k:' + pv.candidateId, () => actions.correct(id, c, shownAt)); }}
+                        onSkip={(ids) => { if (actions != null) run('k:' + pv.candidateId, () => actions.dismiss(ids, 'skip', shownAt)); }}
+                        sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
+                      />
+                    </div>
+                  )}
+                  {!open && !written && (pv.state === 'open' || pv.state === 'skipped') && actions != null && !cmcConversation.isAsk(pv.item.content) && (
                     <div className='mt-2 flex flex-wrap gap-2'>
                       {block == null && <button type='button' className={btn.outline} disabled={!can} onClick={() => { setReviewing(pv.candidateId); setCorrecting(false); setMessage(null); }}>{tx('review')}</button>}
                       {block == null && pv.item.content.status === 'clear' && <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('c:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('confirm')}</button>}

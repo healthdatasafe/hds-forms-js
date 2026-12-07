@@ -3,6 +3,8 @@ import { cmcConversation } from 'hds-lib';
 import type { ConversationAlert, DocumentConversation, ProposedValueView } from 'hds-lib';
 import { DocumentFieldsEditor } from './DocumentFieldsEditor';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
+import { AskCard } from './AskCard';
+import { askBoxDay } from './chartDraft';
 import type { PdfJsLike } from './pdfjs';
 import { documentKindLabel, frequencyMissing, isPartlyRead, itemLabel, lineText, notReadText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
 import { QuestionCard } from './QuestionCard';
@@ -45,6 +47,11 @@ export interface ConversationStepBubbleProps {
   onLater?: (candidateId: string) => void;
   /** "OK" on the summary */
   onAcknowledgeSummary?: () => void;
+  /**
+   * 0.87.0 (data-model 4.77.0): "Enter this day" on a box the chart marks unsure whose readings disagree, its day known: the
+   * host opens her own entry form for that day, then answers `skip` on `candidateIds` once she saved (as `ChartReview`)
+   */
+  onEnterDay?: (day: { date: string; candidateIds: string[] }) => void;
   /** "Review the N set aside" on the summary */
   onReviewSkipped?: () => void;
   /**
@@ -92,7 +99,7 @@ const UNANSWERED = new Set(['open', 'replaced', 'duplicate']);
  */
 export function ConversationStepBubble ({
   step, conversation, progress, contactName, title, sourceOf, actions, filingOf, onDeclineBatch, onLater, onAcknowledgeSummary, onReviewSkipped,
-  note, onClearNote, onNoteAsMessage, noteAloneSignal, locale, loadPdfJs, pdfOptions, className, bubbleClassName
+  onEnterDay, note, onClearNote, onNoteAsMessage, noteAloneSignal, locale, loadPdfJs, pdfOptions, className, bubbleClassName
 }: ConversationStepBubbleProps) {
   const noteArg = note != null && note.trim() !== '' ? note.trim().slice(0, cmcConversation.NOTE_MAX_LENGTH) : undefined;
   // what she saw, when this step first showed: a step whose items change gets a new key, and a new shownAt
@@ -132,6 +139,7 @@ export function ConversationStepBubble ({
   const sendNoteAlone = ((): (() => void) | null => {
     if (actions == null || noteArg == null) return null;
     if (step.kind === 'value') return () => { run('n', () => actions.dismiss([step.value.candidateId], 'skip', shownAt, noteArg)); };
+    if (step.kind === 'ask') return () => { run('n', () => actions.dismiss(step.values.map((pv) => pv.candidateId), 'skip', shownAt, noteArg)); };
     if (step.kind === 'question' && step.question.code !== 'is-this-yours') return () => { run('n', () => actions.answer(step.question.item.id, { action: 'skip' }, shownAt, noteArg)); };
     if (step.kind === 'document' && actions.skipDocument != null) {
       const skip = actions.skipDocument;
@@ -215,6 +223,22 @@ export function ConversationStepBubble ({
             pdfOptions={pdfOptions}
           />
         )}
+      </div>
+    );
+  } else if (step.kind === 'ask') {
+    // 0.87.0 (4.77.0, D110): one box the chart marks unsure, beside its crop; one answer covers this box only
+    const date = onEnterDay != null ? askBoxDay(conversation, step.values[0]) : null;
+    body = (
+      <div className='space-y-2'>
+        <ManagedLine actions={actions} className={small} />
+        <AskCard
+          asks={step.values} can={can} writes={writes}
+          onConfirm={(ids) => { if (actions != null) run('k', () => actions.confirm(ids, shownAt, noteArg)); }}
+          onCorrect={(id, correction) => { if (actions != null) run('k', () => actions.correct(id, correction, shownAt, noteArg)); }}
+          onSkip={(ids) => { if (actions != null) run('k', () => actions.dismiss(ids, 'skip', shownAt, noteArg)); }}
+          onEnter={actions != null && onEnterDay != null && date != null ? (ids) => onEnterDay({ date, candidateIds: ids }) : null}
+          sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
+        />
       </div>
     );
   } else if (step.kind === 'document') {

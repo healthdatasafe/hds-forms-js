@@ -364,6 +364,8 @@ export const CONVERSATION_TEXTS = {
   'reason.qualitative-result': { en: 'Not saved: a result in words cannot be stored yet.', fr: 'Non enregistré : un résultat en mots ne peut pas encore être enregistré.', es: 'No guardado: un resultado en palabras aún no se puede guardar.', it: 'Non salvato: un risultato espresso a parole non può ancora essere salvato.', 'pt-BR': 'Não salvo: um resultado em palavras ainda não pode ser armazenado.' },
   'reason.derived-index': { en: 'Not saved: a computed index is not stored.', fr: 'Non enregistré : un indice calculé n’est pas enregistré.', es: 'No guardado: un índice calculado no se guarda.', it: 'Non salvato: un indice calcolato non viene salvato.', 'pt-BR': 'Não salvo: um índice calculado não é armazenado.' },
   'reason.not-read': { en: 'Not read: there is writing in this box. Look at it on your document.', fr: 'Non lu : quelque chose est écrit dans cette case. Regardez-la sur votre document.', es: 'No leído: hay algo escrito en esta casilla. Revísela en su documento.', it: "Non letto: in questa casella c'è qualcosa di scritto. La controlli sul suo documento.", 'pt-BR': 'Não lido: há algo escrito neste quadro. Confira no seu documento.' },
+  // 0.87.0 (data-model 4.77.0): the badge of a box the chart marks unsure (es, it, pt-BR to review)
+  'reason.marked-unsure': { en: 'Marked "?"', fr: 'Marqué « ? »', es: 'Marcado «?»', it: 'Segnato «?»', 'pt-BR': 'Marcado "?"' },
   'reason.unknown': { en: 'Not saved.', fr: 'Non enregistré.', es: 'No guardado.', it: 'Non salvato.', 'pt-BR': 'Não salvo.' },
   // why a value cannot be confirmed now (rowBlock)
   'block.still-reading': { en: '{name} has not finished with this document yet.', fr: '{name} n’a pas encore terminé avec ce document.', es: '{name} aún no ha terminado con este documento.', it: '{name} non ha ancora finito con questo documento.', 'pt-BR': '{name} ainda não concluiu o trabalho neste documento.' },
@@ -487,6 +489,24 @@ export const CONVERSATION_TEXTS = {
   },
   'chart.rowSetAside': { en: '{row} has no day. Its values cannot be saved.', fr: '{row} n’a pas de jour. Ses valeurs ne peuvent pas être enregistrées.', es: '{row} no tiene día. Sus valores no se pueden guardar.', it: '{row} non ha un giorno. I suoi valori non possono essere salvati.', 'pt-BR': '{row} não tem dia. Os valores dela não podem ser salvos.' },
   'chart.undatedValues': { en: 'The days of this row are not placed yet: what was read here cannot be saved until they are.', fr: 'Les jours de cette ligne ne sont pas encore placés : ce qui a été lu ici ne peut pas être enregistré d’ici là.', es: 'Los días de esta fila aún no están colocados: lo leído aquí no se puede guardar hasta entonces.', it: 'I giorni di questa riga non sono ancora collocati: ciò che è stato letto qui non può essere salvato fino ad allora.', 'pt-BR': 'Os dias desta linha ainda não foram posicionados: o que foi lido aqui não pode ser salvo até lá.' },
+  // 0.87.0 (data-model 4.77.0, D110): a box the chart marks unsure, asked on its own card (es, it, pt-BR to review)
+  'ask.marked-unsure': {
+    en: 'This box reads {value}. It is marked with a "?" on the chart. Is that right?',
+    fr: 'Cette case indique {value}. Elle porte un « ? » sur le tableau. Est-ce correct ?',
+    es: 'Esta casilla dice {value}. Lleva un «?» en la gráfica. ¿Es correcto?',
+    it: 'Questa casella riporta {value}. Ha un «?» sulla tabella. È corretto?',
+    'pt-BR': 'Este quadro diz {value}. Ele tem um "?" no gráfico. Está correto?'
+  },
+  'ask.marked-unsure.noProposal': {
+    en: 'This box is marked with a "?" on the chart. It may read {value}. Enter what it says.',
+    fr: 'Cette case porte un « ? » sur le tableau. Elle indique peut-être {value}. Saisissez ce qui est écrit.',
+    es: 'Esta casilla lleva un «?» en la gráfica. Puede que diga {value}. Introduzca lo que está escrito.',
+    it: 'Questa casella ha un «?» sulla tabella. Potrebbe riportare {value}. Inserisca ciò che c’è scritto.',
+    'pt-BR': 'Este quadro tem um "?" no gráfico. Pode ser que diga {value}. Informe o que está escrito.'
+  },
+  'ask.unknown': { en: 'Please check this box against your chart.', fr: 'Vérifiez cette case sur votre tableau.', es: 'Compruebe esta casilla en su gráfica.', it: 'Controlli questa casella sulla sua tabella.', 'pt-BR': 'Confira este quadro no seu gráfico.' },
+  'ask.confirm': { en: 'Yes, as read', fr: 'Oui, comme lu', es: 'Sí, como se leyó', it: 'Sì, come letto', 'pt-BR': 'Sim, como lido' },
+  'ask.skip': { en: 'Not sure', fr: 'Pas sûr', es: 'No lo sé', it: 'Non so', 'pt-BR': 'Não tenho certeza' },
   'chart.rowDayLabel': { en: 'The day of the marked box of {row}', fr: 'Le jour de la case marquée de la {row}', es: 'El día de la casilla marcada de la {row}', it: 'Il giorno della casella segnata della {row}', 'pt-BR': 'O dia do quadro marcado da {row}' },
   // 0.78.0: her day of an answered row, changed in the row while nothing of it is sent or saved
   'chart.rowDayChange': { en: 'Change the day of {row}', fr: 'Changer le jour de la {row}', es: 'Cambiar el día de la {row}', it: 'Cambia il giorno della {row}', 'pt-BR': 'Alterar o dia da {row}' },

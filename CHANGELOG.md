@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-07
+
+Needs hds-lib ≥ **2.121.0** (peer range raised: `cmcConversation.isAsk`, `askBoxOf`, `proposalRefusal(…, { ask })`).
+
+### Added (plan 128 D110, data-model 4.77.0: a box the chart marks unsure, status `ask`)
+
+- **`AskCard`**: one box the document marks unsure, on its own card beside its crop: "This box reads {value}. It is marked with
+  a "?" on the chart. Is that right?" with **Yes, as read** (`confirm` on that box's asks only), **Correct** (one part, `correct`)
+  and **Not sure** (`skip`). When its readings disagree (no proposal): no Yes; **Enter this day** (the host's own entry, then
+  `skip`, as a box not read) and Not sure. A part whose row has no day yet is shown, never answered. An ask with a reason this
+  version does not know says "Please check this box against your chart." and is answered the same way.
+- **`ChartReview`**: the day's panel asks the box on that card. `ChartDayRef.askIds` and `ChartSelectionInfo.askIds` (D80,
+  additive): the box's open asks.
+- **`nextStep`**: a step `{ kind: 'ask', values }`, one box per step, after the row's day and the questions about values,
+  before the values to check; "Later" sets it aside like a value. **`ConversationStepBubble`** renders it (`onEnterDay`, optional,
+  as `ChartReview`'s).
+- **`DocumentConversationCard`**: one card per box, on its first open part, answerable once the contact waits for her answers.
+- **`askBoxDay(conversation, pv)`**: a box's day (`YYYY-MM-DD`) from its proposal or her kept day of its row.
+- Texts `ask.marked-unsure`, `ask.marked-unsure.noProposal`, `ask.unknown`, `ask.confirm`, `ask.skip` and the badge
+  `reason.marked-unsure` ("Marked "?""), in en, fr, es, it, pt-BR. **es, it and pt-BR need a native review.**
+
+### Changed
+
+- **`chartDraftOf`**: an open ask is never in `candidateIds`, so no row's, day's or batch's confirm reaches it; the box is
+  drawn as one not read (`unread`) until she answers it, as a value once she confirmed or corrected it.
+- **`ChartReview`**: an ask is never offered in the day's Confirm or Change, and a box with one is never part of a row's confirm;
+  "This box has writing that was not read" is said only of a box not read.
+- **`conversationProgress`**: an ask without a reading is not counted as a value (as the contact's `notRead`).
+
+Before 0.87.0 (released code, step 0 of D110): `chartDraftOf` put an ask with a proposal into `candidateIds`, so the day's panel
+offered Confirm and Change on it (the row's confirm and the batch already left it out).
+
 ## [0.86.1] - 2026-12-07
 
 ### Fixed (plan 128: a partner page's bursts of requests at the end of each read)
