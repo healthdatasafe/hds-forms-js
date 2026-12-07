@@ -4,6 +4,7 @@ import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-femi
 import { cmcConversation } from 'hds-lib';
 import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
+import { AskCard } from './AskCard';
 import type { PdfJsLike } from './pdfjs';
 import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent, type ChartRowRef, type ChartSelection } from './chartDraft';
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
@@ -101,6 +102,8 @@ export interface ChartSelectionInfo extends ChartSelection {
   candidateIds: string[];
   /** Its parts not read, not answered yet */
   notReadIds: string[];
+  /** 0.87.0 (data-model 4.77.0): its parts the chart marks unsure, asked on their own card, not answered yet */
+  askIds: string[];
   /** Where the box is on the document (`page`, `bbox` in percent: x, y, width, height, origin top left) */
   anchor: ChartAnchor | null;
 }
@@ -217,11 +220,16 @@ export function ChartReview ({
     const pv = pvs.get(id);
     return pv?.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content);
   });
+  // 0.87.0 (4.77.0): a box the chart marks unsure, answerable once its day is placed (one without a reading always is)
+  const asksOf = (ref: ChartDayRef | null): string[] => (ref?.askIds ?? []).filter((id) => {
+    const pv = pvs.get(id);
+    return pv?.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content);
+  });
   const actionable = (day: ChartDay<any>): boolean => {
     const ref = refOf(day);
     if (ref == null) return false;
     // a day the same as hers stays one to check while its values are open: she says it is already in her record
-    return openOf(ref).length > 0 || ref.notReadIds.length > 0;
+    return openOf(ref).length > 0 || ref.notReadIds.length > 0 || asksOf(ref).length > 0;
   };
   const checkOpts = { actionable };
   const shownAtKey = (key: string): number => {
@@ -237,7 +245,7 @@ export function ChartReview ({
     if (sel == null || m == null) return null;
     const d = m.cycles.find((c) => c.id === sel.cycleId)?.days.find((x) => x.day === sel.day) ?? null;
     const ref = d != null ? refOf(d) : null;
-    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], anchor: ref?.anchor ?? null };
+    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], askIds: [...(ref?.askIds ?? [])], anchor: ref?.anchor ?? null };
   };
   const select = (sel: Selected | null): void => {
     if (!controlled) setOwnSelected(sel);
@@ -451,7 +459,8 @@ export function ChartReview ({
     // only its days read in full, not recorded, every value confirmable with its day: never incomplete, unread, edited, differs
     const eligible = c.days.filter((d) => {
       const r = refOf(d);
-      if (r == null || d.draft?.state !== 'draft' || d.events.length > 0 || d.relation != null || r.notReadIds.length > 0 || r.candidateIds.length === 0) return false;
+      // 0.87.0: never a box with a part the chart marks unsure (asked on its own card)
+      if (r == null || d.draft?.state !== 'draft' || d.events.length > 0 || d.relation != null || r.notReadIds.length > 0 || r.askIds.length > 0 || r.candidateIds.length === 0) return false;
       return r.candidateIds.every((id) => {
         const pv = pvs.get(id);
         return pv != null && pv.state === 'open' && CONFIRMABLE.has(pv.item.content.status) && typeof pv.item.content.proposal?.time === 'number';
@@ -502,7 +511,7 @@ export function ChartReview ({
   const refusedDays = new Set(refusedIds);
   const renderDay = (d: ChartDay<any>): ReactNode => {
     const r = refOf(d);
-    if (r == null || ![...r.candidateIds, ...r.notReadIds].some((id) => refusedDays.has(id))) return null;
+    if (r == null || ![...r.candidateIds, ...r.notReadIds, ...r.askIds].some((id) => refusedDays.has(id))) return null;
     return <span className='block text-xs font-bold text-red-700 dark:text-red-400' data-chart-refused=''><span aria-hidden='true'>!</span><span className='sr-only'>{tx('chart.refusedMark')}</span></span>;
   };
 
@@ -682,15 +691,18 @@ function DayDetail ({
   const who = handOver?.name ?? '';
   const read = (dayRef?.candidateIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
   const notReadPvs = (dayRef?.notReadIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
+  // 0.87.0 (4.77.0): the parts the chart marks unsure, asked on their own card (never with the day's Confirm or Change)
+  const askPvs = (dayRef?.askIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null && pv.state === 'open');
+  const askIds = askPvs.map((pv) => pv.candidateId);
   // 0.77.0 (4.66.0): an undated value is shown as read, never answered: no confirm, change, skip or entry on it
-  const undated = read.some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
+  const undated = [...read, ...askPvs].some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
   const open = read.filter((pv) => pv.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content)).map((pv) => pv.candidateId);
   const notReadIds = notReadPvs.map((pv) => pv.candidateId);
   const dated = cycle.startDate != null && day.date != null;
   const state = day.draft?.state;
   const title = [cycle.title, tx('chart.day', { n: day.day }), day.date != null ? dayText(day.date, lang) : null].filter(Boolean).join(' · ');
-  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
-  const first = read[0] ?? notReadPvs[0];
+  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
+  const first = read[0] ?? notReadPvs[0] ?? askPvs[0];
   const label = first != null ? lineText(first.item.content) : title;
   const replaceKey = `${cycle.id}:${day.day}`;
 
@@ -772,6 +784,22 @@ function DayDetail ({
       )
     : null;
 
+  // 0.87.0 (4.77.0, D110): the box the chart marks unsure, its own card: one answer covers this box's asks only
+  const askAt = shownAt(askIds);
+  const asked = askPvs.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
+    ? (
+      <div data-chart-ask=''>
+        <AskCard
+          asks={askPvs} can={can} writes={can} undatedNote={false}
+          onConfirm={(ids) => { if (actions != null) act(ids, () => actions.confirm(ids, askAt)); }}
+          onCorrect={(id, correction) => { if (actions != null) act([id], () => actions.correct(id, correction, askAt)); }}
+          onSkip={(ids) => { if (actions != null) act(ids, () => actions.dismiss(ids, 'skip', askAt)); }}
+          onEnter={actions != null && onEnterDay != null && dated ? (ids) => onEnterDay({ date: day.date!, candidateIds: ids }) : null}
+        />
+      </div>
+      )
+    : null;
+
   return (
     <section className={cx(card, 'space-y-3')} aria-label={title} data-chart-day={`${cycle.id}:${day.day}`}>
       <p className='text-sm font-semibold'>{title}</p>
@@ -802,14 +830,15 @@ function DayDetail ({
         </ul>
       </div>
       {state === 'incomplete' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-chart-partly=''>{tx('grid.partly')}</p>}
-      {state === 'unread' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.unread') : tx('chart.unread')}</p>}
+      {state === 'unread' && notReadPvs.length > 0 && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.unread') : tx('chart.unread')}</p>}
       {day.relation === 'differs' && <p className='text-sm'>{handOver != null ? tx('handOver.differs', { name: who }) : tx('chart.differs')}</p>}
       {day.relation === 'same' && <p className='text-sm'>{handOver != null ? tx('handOver.same', { name: who }) : tx('chart.same')}</p>}
       {undated && <p className={small} data-chart-undated=''>{tx('chart.undatedValues')}</p>}
       {!dated && !undated && <p className={small}>{askRowDays ? tx('chart.undatedValues') : tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
       {answers}
       {unread}
-      {answers == null && unread == null && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
+      {asked}
+      {answers == null && unread == null && asked == null && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
       {showCrop && (

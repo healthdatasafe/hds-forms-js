@@ -1,6 +1,6 @@
 {
   "name": "hds-forms-js",
-  "version": "0.86.1",
+  "version": "0.87.0",
   "description": "HDS Form Components — React field renderers for HDS item definitions",
   "type": "module",
   "main": "js/hds-forms.js",
@@ -59,7 +59,7 @@
   "license": "BSD-3-Clause",
   "peerDependencies": {
     "hds-feminine-cycle-ui": "github:healthdatasafe/hds-feminine-cycle-ui#semver:>=0.18.0",
-    "hds-lib": "github:healthdatasafe/hds-lib-js#semver:>=2.115.1",
+    "hds-lib": "github:healthdatasafe/hds-lib-js#semver:>=2.121.0",
     "pdfjs-dist": "^6.4.299",
     "react": ">=19",
     "react-dom": ">=19"

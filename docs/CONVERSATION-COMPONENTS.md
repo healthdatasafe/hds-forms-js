@@ -344,7 +344,11 @@ Save and Cancel; Save sends a new `confirm` through `actions.answer`, exactly as
 re-proposes the row's unsaved values on the new days (a row it hands back reopens as `day-not-kept`). While it is open,
 the row's "Confirm at once" is not offered. When the row above changed, the day the row would now take is said, with
 "Use {day}" in the field (hds-lib ≥ 2.102.0 `suggestedRowDays({ answered: true })`; older: not said). Once a value of
-the row is saved or sent, a line says its day is kept. The
+the row is saved or sent, a line says its day is kept. **A box the chart marks unsure (0.87.0, data-model 4.77.0, status
+`ask`):** never in `candidateIds` (`ChartDayRef.askIds` instead), so never in the day's Confirm or Change, a row's confirm
+or a batch; the day's panel asks it on its own `AskCard` (Yes, as read · Correct · Not sure; without a reading: Enter this
+day · Not sure), one answer for that box only; drawn as a box not read until she answers. The same card is
+`nextStep`'s `ask` step and `DocumentConversationCard`'s, once per box. The
 host imports the chart's stylesheet: `import 'hds-feminine-cycle-ui/cycle-chart.css'`. Fixtures: the test app's Chart
 review tab (`?tab=chart`).
 

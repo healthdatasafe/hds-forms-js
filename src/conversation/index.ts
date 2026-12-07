@@ -51,9 +51,11 @@ export { fitPage, frameBox, clampView, zoomAt, panBy, isUsableBox, MAX_SCALE, MI
 export type { AnchorBox, View, Size } from './anchorFrame';
 export { loadPdfJs, DEFAULT_PDF_OPTIONS } from './pdfjs';
 export type { PdfJsLike, PdfDocumentLike, PdfPageLike } from './pdfjs';
-export { boxAt, chartDraftOf } from './chartDraft';
+export { askBoxDay, boxAt, chartDraftOf } from './chartDraft';
 export type { ChartAnchor, ChartDayRef, ChartRowRef, ChartDraftEvent, ChartDraftOptions, ChartSelection, ConversationChartDraft } from './chartDraft';
 export { ChartReview } from './ChartReview';
+export { AskCard } from './AskCard';
+export type { AskCardProps } from './AskCard';
 export type { ChartReviewProps, ChartSelectionInfo } from './ChartReview';
 export { CONVERSATION_TEXTS } from './conversationTexts';
 export type { ConversationTextKey } from './conversationTexts';

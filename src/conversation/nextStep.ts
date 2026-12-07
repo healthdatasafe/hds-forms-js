@@ -19,6 +19,8 @@ export type ConversationStep =
    */
   | { kind: 'document'; key: string; proposed: ProposedDocumentView; pending: DocumentField[]; last?: boolean }
   | { kind: 'value'; key: string; value: ProposedValueView }
+  /** 0.87.0 (data-model 4.77.0, D110): one box the document marks unsure, its asks (hds-lib `askBoxOf`), on their own card */
+  | { kind: 'ask'; key: string; values: ProposedValueView[] }
   | { kind: 'batch'; key: string; values: ProposedValueView[] }
   | {
     kind: 'summary';
@@ -108,7 +110,8 @@ function dayWhileWorking (conv: DocumentConversation, includeSkipped: boolean): 
  * The next step about one document, or null when nothing waits for her (or the contact still works, apart from the
  * next day to give once she dated a row, or the document is not hers). In order: `is-this-yours` (nothing is written before it, R3); the document's `which-date`, or the
  * `which-row-date` of each row of a dated grid; the questions
- * about one value (a `choose` brings a re-proposal while she goes on); the values to `check`; the values read clearly,
+ * about one value (a `choose` brings a re-proposal while she goes on); 0.87.0, each box the document marks unsure (`ask`,
+ * one box per step, never in a batch); the values to `check`; the values read clearly,
  * offered first as one batch (`batchMin`; never a value to check, never one asked about), then one by one; then one
  * summary of what she cannot answer here (kept aside, waiting for the contact, set aside, a question this version
  * cannot answer). Answered, written and replaced values are never a step.
@@ -166,6 +169,21 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
   }
 
   const values = documentOrder(conv.proposedValues.filter((pv) => pv.state !== 'replaced' && !isWritten(conv, pv)));
+  // 0.87.0 (4.77.0): a box the document marks unsure, after its row's day, before the values to check; never in a batch.
+  // With a reading: once it has its day and her app could confirm it alone (hds-lib `proposalRefusal` with `ask`); without
+  // one (its readings disagree): always, she enters what it says or answers Not sure
+  const askAnswerable = (pv: ProposedValueView): boolean => {
+    if (!cmcConversation.isAsk(pv.item.content) || cmcConversation.isUndatedGridValue(pv.item.content)) return false;
+    const refusal = cmcConversation.proposalRefusal(pv, engines, { ask: true });
+    return refusal == null || refusal === 'no-proposal';
+  };
+  const askNow = (pv: ProposedValueView): boolean => !deferred.has(pv.candidateId) && conv.identity !== 'open' &&
+    (pv.state === 'open' || (includeSkipped && pv.state === 'skipped')) && askAnswerable(pv);
+  const ask = values.find(askNow);
+  if (ask != null) {
+    const box = documentOrder(cmcConversation.askBoxOf(conv, ask).filter(askNow));
+    return { kind: 'ask', key: 'ask:' + box.map((pv) => itemKey(pv.item)).join(','), values: box };
+  }
   const askable = (pv: ProposedValueView): boolean => !deferred.has(pv.candidateId) &&
     (pv.state === 'open' || (includeSkipped && pv.state === 'skipped')) && rowBlock(conv, pv, engines, blockOpts) == null;
   const check = values.find((pv) => pv.item.content.status === 'check' && askable(pv));
@@ -184,13 +202,14 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
   const keptAside = values.filter((pv) => pv.state === 'open' && LINE_STATUSES.has(pv.item.content.status));
   const waiting: Array<{ value: ProposedValueView; block: RowBlock }> = [];
   for (const pv of values) {
-    if (pv.state !== 'open' || LINE_STATUSES.has(pv.item.content.status)) continue;
+    if (pv.state !== 'open' || LINE_STATUSES.has(pv.item.content.status) || askAnswerable(pv)) continue;
     const block = rowBlock(conv, pv, engines, blockOpts);
     if (block != null) waiting.push({ value: pv, block });
   }
   const skipped = includeSkipped
     ? []
-    : values.filter((pv) => (pv.state === 'skipped' || (pv.state === 'open' && deferred.has(pv.candidateId))) && rowBlock(conv, pv, engines, blockOpts) == null);
+    : values.filter((pv) => (pv.state === 'skipped' || (pv.state === 'open' && deferred.has(pv.candidateId))) &&
+      (rowBlock(conv, pv, engines, blockOpts) == null || askAnswerable(pv)));
   const unanswerable = conv.questions.filter((q) => !q.answerable && q.state === 'open');
   const inRecord = documentOrder(alreadyInRecord(conv));
   if (keptAside.length + waiting.length + skipped.length + unanswerable.length + inRecord.length === 0) return null;
@@ -320,7 +339,8 @@ export function conversationProgress (conv: DocumentConversation, engines: reado
   const replaced = new Set(conv.proposedValues.filter((pv) => pv.state === 'replaced' && !present.has(pv.candidateId)).map((pv) => pv.candidateId));
   // a box with writing that was not read is no value: it has its own line ("6 boxes with writing were not read"), and
   // "88 values" is the number of "88 results read on this picture" (D64)
-  const unread = new Set(conv.proposedValues.filter((pv) => notRead(pv.item.content)).map((pv) => pv.candidateId));
+  // 0.87.0 (4.77.0): nor a box marked unsure whose readings disagree (no proposal: the contact's `notRead`)
+  const unread = new Set(conv.proposedValues.filter((pv) => notRead(pv.item.content) || (cmcConversation.isAsk(pv.item.content) && pv.item.content.proposal == null)).map((pv) => pv.candidateId));
   const candidates = new Set([...present.keys(), ...answeredBy.keys(), ...written].filter((id) => !replaced.has(id) && !unread.has(id)));
   let answered = 0;
   let waitingOnContact = 0;
