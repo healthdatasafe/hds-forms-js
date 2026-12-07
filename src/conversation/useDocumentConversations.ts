@@ -57,8 +57,9 @@ export interface DocumentConversationsState {
   serviceStates: Record<string, ConversationAlert>;
   failed: boolean;
   /**
-   * Read again: what changed in the conversation, and every document again (its streams, whether it is gone). 0.86.0:
-   * `{ whole: true }` reads the conversation whole too (incremental reads only, `incremental`)
+   * Read again: what changed in the conversation, and the documents whose conversation changed or that are new (0.86.1;
+   * 0.86.0 read every document again). `{ whole: true }`: the conversation whole and every document again (incremental
+   * reads only, `incremental`; without them every read is whole)
    */
   reload: (opts?: { whole?: boolean }) => void;
 }
@@ -102,10 +103,12 @@ export interface DocumentConversationsOptions {
   /**
    * 0.86.0 (hds-lib 2.120.0, `cmcConversation.createReadCache`): the conversation is read whole once, then, each time
    * `alertEventsKey` changes, only what changed since (one request per stream when nothing did: alerts, items), with the
-   * same entries; the documents are read again only when new or when their conversation changed. Whole again every
-   * `wholeEveryS` seconds (an hour), and on `reload({ whole: true })`; every document again on `reload()`, when the app
-   * comes back to the front, and when the relationships or the shared documents change. Default on; false: every read
-   * whole, as before. An hds-lib before 2.120.0 reads whole.
+   * same entries; the documents are read again only when new or when their conversation changed. So does `reload()`
+   * (0.86.1: an answer always adds an item about its document, which reads that document again). Whole again every
+   * `wholeEveryS` seconds (an hour), and on `reload({ whole: true })` (also every document: a host that changed a
+   * document with no conversation about it); every document again when the app comes back to the front, and when the
+   * relationships or the shared documents change. Default on; false: every read whole, as before. An hds-lib before
+   * 2.120.0 reads whole.
    */
   incremental?: boolean | { wholeEveryS?: number; overlapS?: number };
 }
@@ -212,12 +215,14 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const [reads, setReads] = useState<{ key: string; list: Read[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  // what the next read reads again whole: the documents (an explicit reload, the app back to the front), the conversation too
+  // what the next read reads again whole: every document (the app back to the front, `reload({ whole })`), the conversation too
+  // (`reload({ whole })`). 0.86.1: a plain reload (after an answer) reads only the documents whose conversation changed
   const nextRead = useRef({ documents: false, whole: false });
-  const reload = useCallback((o?: { whole?: boolean }) => {
-    nextRead.current = { documents: true, whole: nextRead.current.whole || o?.whole === true };
+  const readAgain = useCallback((o: { documents: boolean; whole: boolean }) => {
+    nextRead.current = { documents: nextRead.current.documents || o.documents, whole: nextRead.current.whole || o.whole };
     setVersion((v) => v + 1);
   }, []);
+  const reload = useCallback((o?: { whole?: boolean }) => readAgain({ documents: o?.whole === true, whole: o?.whole === true }), [readAgain]);
   // 0.86.0: incremental reads, kept for the hook's life (hds-lib keeps them by connection)
   const incremental = opts.incremental ?? true;
   const [cache] = useState<ReadCache | null>(() => incremental === false || createReadCache == null ? null : createReadCache(typeof incremental === 'object' ? incremental : {}));
@@ -348,10 +353,11 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
         if (!cancelled) setFailed(true);
       }
     })();
-    const onVisible = (): void => { if (document.visibilityState === 'visible') reload(); };
+    // back to the front: every document again (one may have changed meanwhile with nothing said about it)
+    const onVisible = (): void => { if (document.visibilityState === 'visible') readAgain({ documents: true, whole: false }); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); };
-  }, [connection, readKey, aboutsKey, sharedKey, opts.alertEventsKey, version, reload, cache]);
+  }, [connection, readKey, aboutsKey, sharedKey, opts.alertEventsKey, version, readAgain, cache]);
 
   const autoDuplicates = opts.autoMarkDuplicates !== false;
   const managedRole = typeof opts.managed === 'object' && opts.managed != null && typeof opts.managed.role === 'string' && opts.managed.role !== '' ? opts.managed.role : null;

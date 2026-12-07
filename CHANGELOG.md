@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.86.1] - 2026-12-07
+
+### Fixed (plan 128: a partner page's bursts of requests at the end of each read)
+
+- `useDocumentConversations`: a plain `reload()` (after each answer, an automatic one included, and a host's own after a
+  hand-over) reads only what changed in the conversation and the documents whose conversation changed or that are new,
+  as a new `alertEventsKey` does. 0.86.0 read every document again (one request per document). An answer always adds an
+  item about its document, so the document it changed is read again; the entries are the ones a whole read gives.
+  `reload({ whole: true })` still reads everything again, the app back to the front every document.
+
 ## [0.86.0] - 2026-12-07
 
 Works with hds-lib ≥ 2.115.1 as before; reads incrementally with hds-lib ≥ **2.120.0** (`cmcConversation.createReadCache`).
