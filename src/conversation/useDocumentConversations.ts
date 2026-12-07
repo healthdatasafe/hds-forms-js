@@ -56,7 +56,11 @@ export interface DocumentConversationsState {
    */
   serviceStates: Record<string, ConversationAlert>;
   failed: boolean;
-  reload: () => void;
+  /**
+   * Read again: what changed in the conversation, and every document again (its streams, whether it is gone). 0.86.0:
+   * `{ whole: true }` reads the conversation whole too (incremental reads only, `incremental`)
+   */
+  reload: (opts?: { whole?: boolean }) => void;
 }
 
 export interface DocumentConversationsOptions {
@@ -95,6 +99,32 @@ export interface DocumentConversationsOptions {
    * relationships, as before.
    */
   abouts?: readonly string[] | null;
+  /**
+   * 0.86.0 (hds-lib 2.120.0, `cmcConversation.createReadCache`): the conversation is read whole once, then, each time
+   * `alertEventsKey` changes, only what changed since (one request per stream when nothing did: alerts, items), with the
+   * same entries; the documents are read again only when new or when their conversation changed. Whole again every
+   * `wholeEveryS` seconds (an hour), and on `reload({ whole: true })`; every document again on `reload()`, when the app
+   * comes back to the front, and when the relationships or the shared documents change. Default on; false: every read
+   * whole, as before. An hds-lib before 2.120.0 reads whole.
+   */
+  incremental?: boolean | { wholeEveryS?: number; overlapS?: number };
+}
+
+/** What hds-lib 2.120.0 adds, read so that an older one still works (every read whole) */
+type ReadCache = { wholeEveryS: number; requests: number };
+const createReadCache = (cmcConversation as unknown as { createReadCache?: (o?: { wholeEveryS?: number; overlapS?: number }) => ReadCache | null }).createReadCache;
+
+/** What changed in a document's conversation, as a key: its alerts and items, each with when it changed */
+function conversationSignatures (alerts: ConversationAlert[], items: ConversationItem[]): Map<string, string> {
+  const parts = new Map<string, string[]>();
+  const add = (about: unknown, part: string): void => {
+    if (typeof about !== 'string') return;
+    if (!parts.has(about)) parts.set(about, []);
+    parts.get(about)!.push(part);
+  };
+  for (const a of alerts) add(a.hds?.about, `${a.alertEventId}@${a.time}`);
+  for (const i of items) add(i.about, `${i.id}@${i.modified}`);
+  return new Map([...parts].map(([about, list]) => [about, list.sort().join(',')]));
 }
 
 const SETTLED = new Set(['awaiting-answers', 'done']);
@@ -173,7 +203,7 @@ function notAnswered (out: ConversationOutcome): ConversationOutcome {
  * by its grant (R11). Read again when an alert arrives (`alertEventsKey`), after each answer, and when the app comes
  * back to the front. A contact that talks with no children yet gets them (her app creates and grants them, once per
  * relationship and screen). On `is-this-yours`, when the printed name and birth date match her profile, her app answers
- * itself, once per document.
+ * itself, once per document. 0.86.0: read again, it reads only what changed (`incremental`), so a host may poll it.
  */
 export function useDocumentConversations (connection: Pryv.Connection | null, rels: ConversationRel[], opts: DocumentConversationsOptions): DocumentConversationsState {
   const provisionRef = useRef(opts.provisionStreams);
@@ -182,7 +212,17 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
   const [reads, setReads] = useState<{ key: string; list: Read[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // what the next read reads again whole: the documents (an explicit reload, the app back to the front), the conversation too
+  const nextRead = useRef({ documents: false, whole: false });
+  const reload = useCallback((o?: { whole?: boolean }) => {
+    nextRead.current = { documents: true, whole: nextRead.current.whole || o?.whole === true };
+    setVersion((v) => v + 1);
+  }, []);
+  // 0.86.0: incremental reads, kept for the hook's life (hds-lib keeps them by connection)
+  const incremental = opts.incremental ?? true;
+  const [cache] = useState<ReadCache | null>(() => incremental === false || createReadCache == null ? null : createReadCache(typeof incremental === 'object' ? incremental : {}));
+  /** What was kept from the last reads: each relationship's children, the documents read, what their conversation was */
+  const kept = useRef({ streams: new Map<string, { received: string; sent: string }>(), documents: new Map<string, { event?: DocumentEvent; error?: { id?: string } }>(), signatures: new Map<string, string>(), documentsAt: 0, keys: '', connection: null as Pryv.Connection | null });
   const answering = useRef<Promise<unknown>>(Promise.resolve());
   const relKey = rels.map((r) => `${r.accessId}:${r.localCollectorStreamId ?? ''}:${r.grantedPermissions.map((p) => `${p.streamId ?? ''}=${p.level ?? ''}`).join(',')}`).join('|');
   const relsRef = useRef(rels);
@@ -215,11 +255,23 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     const withChannel = relsRef.current.filter((r) => r.localCollectorStreamId != null);
     if (connection == null || withChannel.length === 0) { setReads(null); return; }
     const shown: Set<string> | null = aboutsKey === '*' ? null : new Set(JSON.parse(aboutsKey) as string[]);
+    // incremental (0.86.0): what this read reads whole. Without a cache, everything, as before
+    const k = kept.current;
+    const keys = `${readKey}#${sharedKey}`;
+    const whole = cache == null || nextRead.current.whole;
+    if (k.connection !== connection) { k.connection = connection; k.streams.clear(); k.signatures.clear(); k.keys = ''; }
+    const allDocuments = whole || nextRead.current.documents || k.keys !== keys || Date.now() - k.documentsAt >= (cache?.wholeEveryS ?? 0) * 1000;
+    nextRead.current = { documents: false, whole: false };
+    if (allDocuments) { k.documents.clear(); k.documentsAt = Date.now(); }
+    if (whole) k.streams.clear();
+    k.keys = keys;
+    const read = cache == null ? {} : { cache, ...(whole ? { whole: true } : {}) };
     let cancelled = false;
     (async () => {
       try {
         let granted = false;
-        type DocumentRead = Array<{ event?: DocumentEvent; error?: { id?: string } }> | null;
+        type DocumentResult = { event?: DocumentEvent; error?: { id?: string } };
+        type DocumentRead = DocumentResult[] | null;
         const readDocuments = async (ids: string[]): Promise<DocumentRead> => {
           try {
             return await connection.api(ids.map((id) => ({ method: 'events.getOne', params: { id } })) as any) as DocumentRead;
@@ -228,14 +280,26 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
             return null;
           }
         };
+        // the documents read again, kept when they said where they are or that they are gone; one not read is read next time
+        const keepDocuments = (ids: string[], results: DocumentRead): void => {
+          if (cancelled) return;
+          for (const [i, id] of ids.entries()) {
+            const r = results?.[i];
+            if (r != null && (r.event != null || r.error?.id === 'unknown-resource')) k.documents.set(id, r);
+            else k.documents.delete(id);
+          }
+        };
         // the relationships read together, each one's alerts and children together, and the documents shown with them
         const list: Read[] = await Promise.all(withChannel.map(async (rel): Promise<Read> => {
+          const shownFirst = shown != null && shown.size > 0 && allDocuments ? [...shown] : null;
           const [alerts, found, shownRead] = await Promise.all([
-            cmcConversation.listConversationAlerts(connection, rel.localCollectorStreamId!),
-            cmcConversation.conversationStreamsFor(connection, rel.accessId),
-            shown != null && shown.size > 0 ? readDocuments([...shown]) : Promise.resolve(null)
+            cmcConversation.listConversationAlerts(connection, rel.localCollectorStreamId!, read),
+            k.streams.get(rel.accessId) ?? cmcConversation.conversationStreamsFor(connection, rel.accessId),
+            shownFirst != null ? readDocuments(shownFirst) : Promise.resolve(null)
           ]);
+          if (shownFirst != null) keepDocuments(shownFirst, shownRead);
           let streams = found;
+          if (streams != null && cache != null) k.streams.set(rel.accessId, streams);
           if (streams == null && alerts.some((a) => a.direction === 'received') && !ensured.current.has(rel.accessId)) {
             ensured.current.add(rel.accessId);
             try {
@@ -246,28 +310,34 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
               console.warn('[conversation] children not created:', e);
             }
           }
-          const read = streams != null ? await cmcConversation.listConversationItems(connection, streams, shown != null ? { abouts: [...shown] } : {}) : [];
+          const listed = streams != null ? await cmcConversation.listConversationItems(connection, streams, shown != null ? { abouts: [...shown], ...read } : read) : [];
           // an hds-lib before 2.110.0 reads every document: kept to those shown here
-          const items = shown != null ? read.filter((i) => shown.has(i.about)) : read;
+          const items = shown != null ? listed.filter((i) => shown.has(i.about)) : listed;
           // a proposed document is a step only against the document itself (which fields still wait on it)
           const documents: Record<string, DocumentEvent> = {};
           const proposed = new Set(items.filter((i) => i.kind === 'proposed-document').map((i) => i.about));
           // R11: whether the grant reads a document depends on the streams it is in
           const streamIds: Read['streamIds'] = {};
           const abouts = [...aboutsOf(alerts, items)].filter((about) => shown == null || shown.has(about));
-          if (abouts.length > 0) {
-            const ids = shown != null ? [...shown] : abouts;
-            const results = shown != null ? shownRead : await readDocuments(abouts);
-            if (results != null) {
-              for (const about of abouts) {
-                const { event, error } = results[ids.indexOf(about)] ?? {};
-                if (event?.trashed === true) streamIds[about] = null;
-                else if (event?.streamIds != null) streamIds[about] = event.streamIds;
-                else if (event != null || error?.id === 'unknown-resource') streamIds[about] = null;
-                else console.warn('[conversation] document not read:', error);
-                if (event != null && proposed.has(about)) documents[about] = event;
-              }
-            }
+          // the documents read again: all of them (above), else those new or whose conversation changed
+          const signatures = conversationSignatures(alerts, items);
+          const changed = (about: string): boolean => k.signatures.get(`${rel.accessId}|${about}`) !== (signatures.get(about) ?? '');
+          const again = shownFirst != null ? [] : abouts.filter((about) => !k.documents.has(about) || changed(about));
+          const results = new Map<string, DocumentResult>();
+          for (const [i, id] of (shownFirst ?? []).entries()) if (shownRead?.[i] != null) results.set(id, shownRead[i]);
+          if (again.length > 0) {
+            const got = await readDocuments(again);
+            for (const [i, id] of again.entries()) if (got?.[i] != null) results.set(id, got[i]);
+            keepDocuments(again, got);
+          }
+          if (!cancelled) for (const about of abouts) k.signatures.set(`${rel.accessId}|${about}`, signatures.get(about) ?? '');
+          for (const about of abouts) {
+            const { event, error } = results.get(about) ?? k.documents.get(about) ?? {};
+            if (event?.trashed === true) streamIds[about] = null;
+            else if (event?.streamIds != null) streamIds[about] = event.streamIds;
+            else if (event != null || error?.id === 'unknown-resource') streamIds[about] = null;
+            else if (error != null) console.warn('[conversation] document not read:', error);
+            if (event != null && proposed.has(about)) documents[about] = event;
           }
           return { rel, alerts, items, abouts, documents, streamIds };
         }));
@@ -281,7 +351,7 @@ export function useDocumentConversations (connection: Pryv.Connection | null, re
     const onVisible = (): void => { if (document.visibilityState === 'visible') reload(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); };
-  }, [connection, readKey, aboutsKey, sharedKey, opts.alertEventsKey, version, reload]);
+  }, [connection, readKey, aboutsKey, sharedKey, opts.alertEventsKey, version, reload, cache]);
 
   const autoDuplicates = opts.autoMarkDuplicates !== false;
   const managedRole = typeof opts.managed === 'object' && opts.managed != null && typeof opts.managed.role === 'string' && opts.managed.role !== '' ? opts.managed.role : null;

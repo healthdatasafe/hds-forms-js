@@ -27,6 +27,8 @@ vi.mock('hds-lib', async (importOriginal) => {
     HDSProfile: lib.profile,
     cmcConversation: {
       ...real.cmcConversation,
+      // every read whole, as before 0.86.0 (incremental reads: useDocumentConversationsIncremental.test.tsx)
+      createReadCache: () => null,
       autoConfirmIdentity: lib.autoConfirm,
       listConversationAlerts: async () => lib.alerts,
       conversationStreamsFor: async () => ({ received: 'conv-aaaaaaaaaaaa', sent: 'conv-bbbbbbbbbbbb' }),

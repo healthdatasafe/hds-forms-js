@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-07
+
+Works with hds-lib ≥ 2.115.1 as before; reads incrementally with hds-lib ≥ **2.120.0** (`cmcConversation.createReadCache`).
+
+### Changed (plan 128: a partner page polling the conversation held the demo core's p95 over a second)
+
+- `useDocumentConversations` reads again only what changed: the first read is whole, then each new `alertEventsKey` reads
+  the alerts and items changed, trashed or deleted since (one request per stream when nothing changed) and only the documents
+  whose conversation changed or that are new; the relationship's children are kept. Before, each read read every page of
+  the alert stream (24,000 alerts: 25 requests), the children, every page of the items and every document. The entries are
+  the ones a whole read gives. Whole again every hour and on `reload({ whole: true })`; every document again on `reload()`,
+  when the app comes back to the front, and when the relationships or the shared documents change.
+
+### Added
+
+- `DocumentConversationsOptions.incremental` (default on; `false`: every read whole, as before; `{ wholeEveryS, overlapS }`).
+- `reload({ whole: true })`.
+
 ## [0.85.0] - 2026-12-03
 
 Needs hds-lib ≥ **2.115.1** (peer range raised).

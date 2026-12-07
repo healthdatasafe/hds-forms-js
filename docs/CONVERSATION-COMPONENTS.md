@@ -33,6 +33,7 @@ the item's kind and code, never on an app code.
 | 0.79.0 | ≥ 2.102.0 | ≥ 4.66.0 (texts for `not-accepted` 4.69.0 and `picture-too-small` 4.70.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.80.0 to 0.80.1 | ≥ 2.104.0 (`progressOf`, `rowMismatchesOf`) | ≥ 4.66.0 (`monthly-limit` 4.67.0, `progress`, `printedDate` and the mismatches 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.81.0 | ≥ 2.108.1 (the first asked row `firstDay` pre-fills, which a row day's source line mirrors) | ≥ 4.66.0 (`printedDate` 4.69.0), and hds-feminine-cycle-ui ≥ 0.18.0 |
+| 0.86.0 | ≥ 2.115.1 (≥ 2.120.0 for the incremental reads) | as 0.85.0 |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -445,17 +446,25 @@ values. A delegate works with a contact only once she granted it its children an
 `prepareForDelegates`, in her own session), `abouts?` (0.82.0, hds-lib ≥ 2.110.0: the document ids a host shows, e.g.
 `[documentId]` on a page about one document; only their items are read, one platform query per document, only they get
 an entry and the automatic checks; the entries are the ones a read of every document gives for them. A thread or list
-of every document leaves it out).
+of every document leaves it out), `incremental?` (0.86.0, hds-lib ≥ 2.120.0, default on: below).
 
 ```tsx
 // a page about one document: one query for its items, not every page of the relationship
 const { documents } = useDocumentConversations(connection, rels, { alertEventsKey, documentAlerts, abouts: [documentId] });
 ```
 
+**Read again, only what changed** (0.86.0, hds-lib ≥ 2.120.0 `cmcConversation.createReadCache`): the first read is whole;
+each new `alertEventsKey` then reads only the alerts and items changed, trashed or deleted since (one request per stream
+when nothing changed, before: every page of both streams, the children and every document), and the documents whose
+conversation changed or that are new. The entries are the ones a whole read gives. Whole again every hour
+(`incremental: { wholeEveryS }`) and on `reload({ whole: true })`; every document again on `reload()`, when the app comes
+back to the front, and when the relationships or the shared documents change. So a host may poll it (bump `alertEventsKey`
+on a timer). `incremental: false`: every read whole, as before; an hds-lib before 2.120.0 reads whole too.
+
 **State:** `documents` (per document: `key`, `rel`, `about`, `conversation`, `status`, `notices`, `engines` (the
 vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her answers with their document),
 `looseNotices` (notices about no shared document), `serviceStates` (0.84.0: what each contact last said it can be asked, by
-`accessId`, for `useReaderQuota`; never shown as a line), `failed`, `reload()`.
+`accessId`, for `useReaderQuota`; never shown as a line), `failed`, `reload(opts?)`.
 
 **Actions** (`doc.actions`, `ConversationActions`): `confirm`, `correct`, `dismiss`, `answer`, `confirmDocument`,
 `skipDocument`; each takes `shownAt` and a trailing `note`, writes through hds-lib, then reads the conversation again.
