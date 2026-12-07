@@ -37,8 +37,11 @@ export interface AskCardProps {
  * the chart. Is that right?" Yes, as read · Correct · Not sure. Without (its readings disagree): no Yes, she enters what it
  * says (`onEnter`) or answers Not sure. A part whose row has no day yet is shown, never answered.
  */
-export function AskCard ({ asks, can, writes, onConfirm, onCorrect, onSkip, onEnter, sourceOf, loadPdfJs, pdfOptions, undatedNote = true }: AskCardProps) {
+export function AskCard ({ asks: given, can, writes, onConfirm, onCorrect, onSkip, onEnter, sourceOf, loadPdfJs, pdfOptions, undatedNote = true }: AskCardProps) {
   const [correcting, setCorrecting] = useState<string | null>(null);
+  // 0.87.1: once the box is proposed on its day, its undated twin (still there until the work is done) is not asked
+  const dated = given.some((pv) => typeof pv.item.content.proposal?.time === 'number');
+  const asks = dated ? given.filter((pv) => !cmcConversation.isUndatedGridValue(pv.item.content)) : given;
   if (asks.length === 0) return null;
   const first = asks[0].item.content;
   const ids = asks.map((pv) => pv.candidateId);

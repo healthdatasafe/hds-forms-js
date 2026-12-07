@@ -244,6 +244,53 @@ describe('[ASK] a box the chart marks unsure (0.87.0, data-model 4.77.0)', () =>
     expect(button('Skip', k1)).toBeNull();
   });
 
+  it('[ASK11] 0.87.1: an undated ask, her row date, the dated re-post beside it: the card answers once, the reading listed once', async () => {
+    const q = rowQ();
+    // first read: undated ask (box 1) and an undated plain value (box 2); her day; the contact proposes the row again on its day,
+    // the undated candidates still there (kept until the work is done)
+    const items = [
+      q, mucus('u1', 1, '10WL ?', ASK, false), mucus('u2', 2, '4', {}, false),
+      dayAnswer(q, '2026-01-05'),
+      mucus('k1', 1, '10WL ?', ASK), mucus('k2', 2, '4')
+    ];
+    const c = of(items);
+    expect([...conv.undatedTwinsOf(c)].sort()).toEqual(['u1', 'u2']);
+    const d = conv.chartDraftOf(c);
+    const days = d.days.get(d.rows[0].id)!;
+    expect(days.get(1)).toMatchObject({ askIds: ['k1'], candidateIds: [] });
+    expect(days.get(2)).toMatchObject({ candidateIds: ['k2'], askIds: [] });
+    expect(d.rows[0].startDate).toBe('2026-01-05');
+    const a = actions();
+    await render(review(items, a, { selected: { cycleId: d.rows[0].id, day: 1 } }));
+    const panel = detail()!;
+    expect(panel.querySelectorAll('[data-ask-card]').length).toBe(1);
+    expect(panel.querySelector('[data-ask-card]')!.getAttribute('data-ask-card')).toBe('k1');
+    expect(panel.querySelector('[data-ask-card]')!.querySelectorAll('li').length).toBe(1);
+    expect(panel.querySelector('[data-chart-undated]')).toBeNull();
+    await click(button('Yes, as read', panel));
+    expect(a.confirm.mock.calls.map((x) => x[0])).toEqual([['k1']]);
+    // the chat's step and the card list: the dated one only, counted once
+    const step: any = conv.nextStep(c, ENGINES, { status: 'awaiting-answers' });
+    expect(step).toMatchObject({ kind: 'ask' });
+    expect(step.values.map((p: any) => p.candidateId)).toEqual(['k1']);
+    expect(conv.conversationProgress(c, ENGINES, { status: 'awaiting-answers' }).values).toBe(2);
+    // AskCard given the twin too (a host passing hds-lib's askBoxOf as is): the dated one is asked
+    const both = c.proposedValues.filter((p: any) => p.candidateId === 'u1' || p.candidateId === 'k1');
+    await act(async () => { root!.render(<conv.AskCard asks={both} can writes onConfirm={a.confirm} onCorrect={a.correct} onSkip={a.dismiss} undatedNote={false} />); });
+    expect(container.querySelector('[data-ask-card]')!.getAttribute('data-ask-card')).toBe('k1');
+    expect(button('Yes, as read')).not.toBeNull();
+  });
+
+  it('[ASK12] 0.87.1: the conversation card lists the box once, its card answerable', async () => {
+    const q = rowQ();
+    const items = [q, mucus('u1', 1, '10WL ?', ASK, false), dayAnswer(q, '2026-01-05'), mucus('k1', 1, '10WL ?', ASK)];
+    const status = { hds: { kind: 'task-status', status: 'awaiting-answers' } } as any;
+    await render(<conv.DocumentConversationCard conversation={of(items)} status={status} engines={ENGINES} title='Chart' contactName='HDS Reader' sourceOf={() => null} actions={actions()} />);
+    expect(container.querySelector('[data-candidate="u1"]')).toBeNull();
+    expect(container.querySelectorAll('[data-ask-card]').length).toBe(1);
+    expect(button('Yes, as read')).not.toBeNull();
+  });
+
   it('[ASK10] the texts in every locale the lib ships', () => {
     for (const key of ['ask.marked-unsure', 'ask.marked-unsure.noProposal', 'ask.unknown', 'ask.confirm', 'ask.skip', 'reason.marked-unsure']) {
       for (const l of ['en', 'fr', 'es', 'it', 'pt-BR']) expect((CONVERSATION_TEXTS as any)[key][l], key + ' ' + l).toBeTruthy();

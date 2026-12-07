@@ -24,7 +24,7 @@ export type { ReaderQuotaSources, ReaderQuotaResult } from './useReaderQuota';
 export { isWorking, isInProgress, ON_HOLD, progressState, workState, NO_NEWS_INDICATOR_MAX_S, WORKING_STATUSES, WORKING_MAX_AGE_S } from './workInProgress';
 export type { WorkState } from './workInProgress';
 export type { TaskStatusLineProps, NoticeBubbleProps, ConversationAnswerBubbleProps } from './ConversationBubbles';
-export { rowBlock, batchCandidates, shownAtOf, isWritten, alreadyInRecord, anchorOn } from './rowBlock';
+export { rowBlock, batchCandidates, shownAtOf, isWritten, alreadyInRecord, anchorOn, undatedTwinsOf } from './rowBlock';
 export type { RowBlock, RowBlockOptions } from './rowBlock';
 export { tx as conversationText, statusText, noticeText, errorText, reasonText, questionText, optionLabel, unitText, itemLabel, proposalText, printedText, dayText, dayToTime, valueDayText, documentKindLabel, documentKindOptions, proposedDateText, printedDateText, boxMismatchText, rowMismatchText, readingProgressText } from './labels';
 export { DocumentFieldsEditor, type DocumentFieldsEditorProps } from './DocumentFieldsEditor';

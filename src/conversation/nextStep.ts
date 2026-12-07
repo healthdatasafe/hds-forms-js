@@ -1,6 +1,6 @@
 import { cmcConversation } from 'hds-lib';
 import type { ConversationItem, DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
-import { alreadyInRecord, batchCandidates, isWritten, rowBlock, type RowBlock, type RowBlockOptions } from './rowBlock';
+import { alreadyInRecord, batchCandidates, isWritten, rowBlock, undatedTwinsOf, type RowBlock, type RowBlockOptions } from './rowBlock';
 import { notRead, tx } from './labels';
 import { ON_HOLD } from './workInProgress';
 
@@ -168,7 +168,9 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
     return question(aboutValues[0]);
   }
 
-  const values = documentOrder(conv.proposedValues.filter((pv) => pv.state !== 'replaced' && !isWritten(conv, pv)));
+  // 0.87.1: never the undated twin of a box proposed again on its day
+  const twins = undatedTwinsOf(conv);
+  const values = documentOrder(conv.proposedValues.filter((pv) => pv.state !== 'replaced' && !isWritten(conv, pv) && !twins.has(pv.candidateId)));
   // 0.87.0 (4.77.0): a box the document marks unsure, after its row's day, before the values to check; never in a batch.
   // With a reading: once it has its day and her app could confirm it alone (hds-lib `proposalRefusal` with `ask`); without
   // one (its readings disagree): always, she enters what it says or answers Not sure
@@ -341,7 +343,9 @@ export function conversationProgress (conv: DocumentConversation, engines: reado
   // "88 values" is the number of "88 results read on this picture" (D64)
   // 0.87.0 (4.77.0): nor a box marked unsure whose readings disagree (no proposal: the contact's `notRead`)
   const unread = new Set(conv.proposedValues.filter((pv) => notRead(pv.item.content) || (cmcConversation.isAsk(pv.item.content) && pv.item.content.proposal == null)).map((pv) => pv.candidateId));
-  const candidates = new Set([...present.keys(), ...answeredBy.keys(), ...written].filter((id) => !replaced.has(id) && !unread.has(id)));
+  // 0.87.1: a box proposed again on its day counts once (its undated twin not)
+  const twins = undatedTwinsOf(conv);
+  const candidates = new Set([...present.keys(), ...answeredBy.keys(), ...written].filter((id) => !replaced.has(id) && !unread.has(id) && !twins.has(id)));
   let answered = 0;
   let waitingOnContact = 0;
   let keptAside = 0;

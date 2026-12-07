@@ -62,6 +62,24 @@ export function alreadyInRecord (conv: DocumentConversation): ProposedValueView[
   return conv.proposedValues.filter((pv) => pv.state === 'duplicate' && !isWritten(conv, pv));
 }
 
+/** A box of a dated grid (attachment, page, row, column), or null */
+function boxOf (c: Record<string, any>): string | null {
+  return c?.grid != null ? [c.anchor?.attachmentId ?? '', c.anchor?.page ?? '', c.grid.row, c.grid.column].join(':') : null;
+}
+
+/**
+ * 0.87.1: the undated values of a box that also has a dated one (its row was dated and the contact proposed it again, while the
+ * undated candidate is still there): never shown, offered or counted, the dated one stands for them. Not replaced ones only.
+ */
+export function undatedTwinsOf (conv: DocumentConversation): Set<string> {
+  const dated = new Set<string>();
+  for (const pv of conv.proposedValues) {
+    const key = boxOf(pv.item.content);
+    if (pv.state !== 'replaced' && key != null && typeof pv.item.content.proposal?.time === 'number') dated.add(key);
+  }
+  return new Set(conv.proposedValues.filter((pv) => cmcConversation.isUndatedGridValue(pv.item.content) && dated.has(boxOf(pv.item.content) ?? '')).map((pv) => pv.candidateId));
+}
+
 /**
  * A conversation item's anchor, when it is on the document the item is about (R11): an anchor naming another document
  * (`eventId`, data-model 4.25.0) is ignored; one without `eventId` is on `about`.
