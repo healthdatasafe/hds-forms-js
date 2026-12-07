@@ -456,10 +456,11 @@ const { documents } = useDocumentConversations(connection, rels, { alertEventsKe
 **Read again, only what changed** (0.86.0, hds-lib ≥ 2.120.0 `cmcConversation.createReadCache`): the first read is whole;
 each new `alertEventsKey` then reads only the alerts and items changed, trashed or deleted since (one request per stream
 when nothing changed, before: every page of both streams, the children and every document), and the documents whose
-conversation changed or that are new. The entries are the ones a whole read gives. Whole again every hour
-(`incremental: { wholeEveryS }`) and on `reload({ whole: true })`; every document again on `reload()`, when the app comes
-back to the front, and when the relationships or the shared documents change. So a host may poll it (bump `alertEventsKey`
-on a timer). `incremental: false`: every read whole, as before; an hds-lib before 2.120.0 reads whole too.
+conversation changed or that are new; so does `reload()` (0.86.1; an answer always adds an item about its document). The
+entries are the ones a whole read gives. Whole again every hour (`incremental: { wholeEveryS }`) and on
+`reload({ whole: true })` (a host that changed a document with nothing said about it in the conversation); every document
+again when the app comes back to the front, and when the relationships or the shared documents change. So a host may poll
+it (bump `alertEventsKey` on a timer). `incremental: false`: every read whole, as before; an hds-lib before 2.120.0 reads whole too.
 
 **State:** `documents` (per document: `key`, `rel`, `about`, `conversation`, `status`, `notices`, `engines` (the
 vouched engines, R9), `time`, `checking`, `document`, `actions`), `answers` (her answers with their document),

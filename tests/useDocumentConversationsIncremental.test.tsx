@@ -112,13 +112,16 @@ describe('useDocumentConversations: incremental reads (0.86.0)', () => {
     expect(seen(state)).toEqual(await wholeRead(a.connection));
   });
 
-  it('[INC2] reload(): every document again; reload({ whole: true }): the conversation whole too; incremental false: as before', async () => {
+  it('[INC2] reload() with nothing changed: one request per stream, no document (0.86.1); reload({ whole: true }): all whole; incremental false: as before', async () => {
     const a = account();
     for (let i = 0; i < 3; i++) { a.put(alert('a' + i, 1000 + i, 'doc' + i)); a.put(doc('doc' + i)); }
     await show(a.connection, 'k0');
     a.s.calls.length = 0;
     await act(async () => { state.reload(); });
-    expect(a.s.calls).toEqual(['events.get changes', 'events.get changes', 'batch(events.getOne,events.getOne,events.getOne)']);
+    expect(a.s.calls).toEqual(['events.get changes', 'events.get changes']);
+    a.s.calls.length = 0;
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(a.s.calls, 'back to the front: every document again').toEqual(['events.get changes', 'events.get changes', 'batch(events.getOne,events.getOne,events.getOne)']);
     a.s.calls.length = 0;
     await act(async () => { state.reload({ whole: true }); });
     expect(a.s.calls.sort()).toEqual(['batch(events.getOne,events.getOne,events.getOne)', 'events.get', 'events.get', 'streams.get']);
@@ -127,6 +130,23 @@ describe('useDocumentConversations: incremental reads (0.86.0)', () => {
     a.s.calls.length = 0;
     await show(a.connection, 'k1', false);
     expect(a.s.calls.sort()).toEqual(['batch(events.getOne,events.getOne,events.getOne)', 'events.get', 'events.get', 'streams.get']);
+  });
+
+  it('[INC4] reload() after an answer (0.86.1): the answered document only, and the entries a whole read gives', async () => {
+    const a = account();
+    for (let i = 0; i < 3; i++) { a.put(alert('a' + i, 1000 + i, 'doc' + i)); a.put(doc('doc' + i)); a.put(question('q' + i, 2000 + i, 'doc' + i)); }
+    await show(a.connection, 'k0');
+    expect(state.documents.map((d) => d.conversation.answers.length)).toEqual([0, 0, 0]);
+    // what an answer writes: her answer on her sent child (with its document in related), its alert, and the document itself
+    // when the answer changes it (a proposed document's date and kind, filing it elsewhere)
+    a.put({ id: 'ans1', time: 3000, type: CONV, streamIds: [SENT], clientData: { related: { doc1: true, q1: true } }, content: { kind: 'answer', about: 'doc1', inReplyTo: 'q1', action: 'choose', value: 'a' } });
+    a.put({ id: 'ans1-alert', time: 3000, type: ALERT, streamIds: [COLL], content: { hds: { kind: 'answer', eventId: 'ans1', inReplyTo: 'q1', about: 'doc1' } } });
+    a.put({ ...doc('doc1'), streamIds: ['documents-lab'] });
+    a.s.calls.length = 0;
+    await act(async () => { state.reload(); });
+    expect(a.s.calls).toEqual(['events.get changes', 'events.get changes', 'batch(events.getOne)']);
+    expect(state.documents.find((d) => d.about === 'doc1')!.conversation.answers.map((i) => i.id)).toEqual(['ans1']);
+    expect(seen(state)).toEqual(await wholeRead(a.connection));
   });
 
   it('[INC3] a document trashed or deleted with its conversation changed is seen gone, as a whole read sees it', async () => {
