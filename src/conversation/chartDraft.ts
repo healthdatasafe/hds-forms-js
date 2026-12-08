@@ -4,6 +4,7 @@ import type { ChartDraftRow, DraftState } from 'hds-feminine-cycle-ui';
 import { boxKey, gridRowKey, notRead } from './labels';
 import { anchorOn, undatedTwinsOf } from './rowBlock';
 import { localToday } from './rowDaySuggestion';
+import { isStampValue } from './stamps';
 
 /** Where a box or a row is on the document (a proposed value's `anchor`, a question's `context.anchor`) */
 export interface ChartAnchor {
@@ -24,6 +25,13 @@ export interface ChartDayRef {
    * their own card, never in `candidateIds`, so no row's, day's or batch's confirm reaches them
    */
   askIds: string[];
+  /**
+   * 0.88.0 (data-model 4.78.0, D97): the box's stamp a contact proposed (`fertility-cycles-chart-stamp`, status `check`),
+   * drawn (open, confirmed or corrected), never in `candidateIds`: no row's or day's confirm of the codes reaches it. It is
+   * confirmed only from what shows it (the row's sticker strip, the day's sticker line), with `stampsShown`. A stamp the box
+   * asks (`stamp-differs`) is in `askIds`.
+   */
+  stampIds: string[];
   anchor: ChartAnchor | null;
   attachmentId: string | null;
 }
@@ -194,7 +202,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const anchor = anchorOn<ChartAnchor>(c.anchor, conv.about);
     let box = row.boxes.get(column);
     if (box == null) {
-      box = { ref: { candidateIds: [], notReadIds: [], askIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
+      box = { ref: { candidateIds: [], notReadIds: [], askIds: [], stampIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
       row.boxes.set(column, box);
     }
     if (box.ref.anchor == null && anchor != null) box.ref = { ...box.ref, anchor, attachmentId: anchor.attachmentId ?? null };
@@ -224,7 +232,8 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const box = boxOf(pv);
     if (box == null) continue;
     const own = pv.state === 'corrected' && pv.writtenEventId != null ? opts.written?.(pv.writtenEventId) : null;
-    box.ref.candidateIds.push(pv.candidateId);
+    if (isStampValue(c)) box.ref.stampIds.push(pv.candidateId);
+    else box.ref.candidateIds.push(pv.candidateId);
     box.events.push({
       id: pv.candidateId,
       streamIds: [streamOf(p.itemKey)],

@@ -55,6 +55,8 @@ export { askBoxDay, boxAt, chartDraftOf } from './chartDraft';
 export type { ChartAnchor, ChartDayRef, ChartRowRef, ChartDraftEvent, ChartDraftOptions, ChartSelection, ConversationChartDraft } from './chartDraft';
 export { ChartReview } from './ChartReview';
 export { AskCard } from './AskCard';
+export { isStampValue, stampOf, stampLabel, stampIdsOf, STAMP_ITEM_KEY } from './stamps';
+export { StampSwatch } from './StampSwatch';
 export type { AskCardProps } from './AskCard';
 export type { ChartReviewProps, ChartSelectionInfo } from './ChartReview';
 export { CONVERSATION_TEXTS } from './conversationTexts';

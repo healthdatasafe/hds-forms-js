@@ -45,6 +45,8 @@ function account () {
   const connection = {
     // the server's clock, as pryv measures it: local time + deltaTime
     get deltaTime () { return s.clock - Date.now() / 1000; },
+    // her own (personal) access, which gets the deletion records (hds-lib >= 2.121.1 asks before reading items in part)
+    accessInfo: async () => ({ type: 'personal' }),
     apiOne: async (method: string, p: any, key?: string) => { const r = one(method, p); return key != null ? r[key] : r; },
     api: async (calls: any[]) => { s.calls.push(`batch(${calls.map((c) => c.method).join(',')})`); return calls.map((c) => one(c.method, c.params, true)); }
   };

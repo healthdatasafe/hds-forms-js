@@ -39,9 +39,14 @@ export type ConversationOutcome = { ok: true; refused?: Array<{ candidateId: str
  * an answer binds to what was shown) and resolves once the host read the conversation again.
  */
 export interface ConversationActions {
-  /** `note`: her comment typed in the chat line, carried by this answer (`answer.note`, 4.26.0) */
-  confirm (candidateIds: string[], shownAt: number, note?: string): Promise<ConversationOutcome>;
-  correct (candidateId: string, correction: ValueCorrection, shownAt: number, note?: string): Promise<ConversationOutcome>;
+  /**
+   * `note`: her comment typed in the chat line, carried by this answer (`answer.note`, 4.26.0). `stampsShown` (0.88.0,
+   * data-model 4.78.0): the box stamps among `candidateIds` the screen showed her with their colour and the box's crop
+   * (hds-lib 2.122.0 `acceptProposedValues({ stampsShown })`); a stamp not in it is refused `stamp-not-shown`. Values that
+   * are not stamps are confirmed as before.
+   */
+  confirm (candidateIds: string[], shownAt: number, note?: string, stampsShown?: string[]): Promise<ConversationOutcome>;
+  correct (candidateId: string, correction: ValueCorrection, shownAt: number, note?: string, stampsShown?: string[]): Promise<ConversationOutcome>;
   dismiss (candidateIds: string[], action: 'skip' | 'request-item' | 'duplicate', shownAt: number, note?: string): Promise<ConversationOutcome>;
   answer (questionId: string, answer: QuestionAnswer, shownAt: number, note?: string): Promise<ConversationOutcome>;
   /**

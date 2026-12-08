@@ -1,7 +1,10 @@
 import { useId, useMemo, useState } from 'react';
 import { cmcConversation, getHDSModel, localizeText } from 'hds-lib';
 import type { ValueCorrection } from 'hds-lib';
+import { registry, stampChoices } from 'hds-feminine-cycle-ui';
 import { HDSFormField } from '../components/HDSFormField';
+import { StampGridPicker } from '../components/StampGridPicker';
+import { STAMP_ITEM_KEY, stampOf } from './stamps';
 import { tx } from './labels';
 import { correctedClientData } from './answers';
 import { btn, cx, small } from './ui';
@@ -51,7 +54,10 @@ export function ValueCorrectionEditor ({ proposal, busy = false, onSubmit, onCan
   const [value, setValue] = useState<unknown>(proposal.content);
   const [error, setError] = useState(false);
 
-  if (itemDef == null) return null;
+  // 0.88.0: a box's stamp (data-model 4.78.0) is corrected with the method's stamps, not the item's field (`imported`)
+  const stamp = proposal.itemKey === STAMP_ITEM_KEY ? stampOf(proposal) : null;
+  const stampRep = stamp != null ? registry.get(stamp.method) : undefined;
+  if (itemDef == null || (stamp != null && stampRep == null)) return null;
   const blocked = value == null || value === '' ? 'correct.incomplete' : type === proposal.type && sameContent(value, proposal.content) ? 'correct.unchanged' : null;
   const readMethod = (proposal.content as any)?.source?.key;
 
@@ -74,7 +80,19 @@ export function ValueCorrectionEditor ({ proposal, busy = false, onSubmit, onCan
           </select>
         </div>
       )}
-      <HDSFormField itemData={itemDef.data as any} itemKey={proposal.itemKey} value={value} onChange={(v) => { setValue(v); setError(false); }} eventType={type} inputMethod={typeof readMethod === 'string' ? readMethod : undefined} prefilled={false} />
+      {stamp != null
+        ? (
+          // 0.88.0 (4.78.0): a box's stamp, picked among the method's stamps as its chart draws them; never one offered on
+          // the instructor's instruction only (yellow), which an app offers only to a person who asked for it
+          <StampGridPicker
+            representationId={stamp.method}
+            mode='stamp'
+            options={stampChoices(stampRep!).filter((c) => !c.onInstruction || c.id === stamp.stamp).map((c) => ({ value: c.id, label: c.label }))}
+            value={stampOf({ content: value })?.stamp}
+            onChange={(id) => { setValue({ ...(proposal.content as object), stamp: id }); setError(false); }}
+          />
+          )
+        : <HDSFormField itemData={itemDef.data as any} itemKey={proposal.itemKey} value={value} onChange={(v) => { setValue(v); setError(false); }} eventType={type} inputMethod={typeof readMethod === 'string' ? readMethod : undefined} prefilled={false} />}
       {error && <p className={cx(small, 'text-red-700 dark:text-red-400')} role='alert'>{tx('failed')}</p>}
       <div className='flex flex-wrap gap-2'>
         <button type='submit' className={btn.primary} disabled={busy || blocked != null}>{tx('save')}</button>
