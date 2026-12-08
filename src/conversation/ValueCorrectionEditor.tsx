@@ -82,12 +82,12 @@ export function ValueCorrectionEditor ({ proposal, busy = false, onSubmit, onCan
       )}
       {stamp != null
         ? (
-          // 0.88.0 (4.78.0): a box's stamp, picked among the method's stamps as its chart draws them; never one offered on
-          // the instructor's instruction only (yellow), which an app offers only to a person who asked for it
+          // 0.88.0 (4.78.0): a box's stamp, picked among the method's stamps as its chart draws them; 0.89.0 (4.79.0): all of
+          // them, yellow included, whatever her preference: the correction is what her chart shows
           <StampGridPicker
             representationId={stamp.method}
             mode='stamp'
-            options={stampChoices(stampRep!).filter((c) => !c.onInstruction || c.id === stamp.stamp).map((c) => ({ value: c.id, label: c.label }))}
+            options={stampChoices(stampRep!).map((c) => ({ value: c.id, label: c.label }))}
             value={stampOf({ content: value })?.stamp}
             onChange={(id) => { setValue({ ...(proposal.content as object), stamp: id }); setError(false); }}
           />

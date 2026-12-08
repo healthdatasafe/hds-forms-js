@@ -135,7 +135,7 @@ describe('[STAMP] a box\'s stamp, proposed by a contact (0.88.0, data-model 4.78
     expect(a.confirm.mock.calls.map((x) => [x[0], x[3]])).toEqual([[['s1', 's2', 's4'], ['s1', 's2', 's4']]]);
   });
 
-  it('[STAMP3] the day: the codes\' Confirm leaves the sticker; its own line confirms, changes (the method\'s stickers, never yellow) or skips it', async () => {
+  it('[STAMP3] the day: the codes\' Confirm leaves the sticker; its own line confirms, changes (all the method\'s stickers, yellow included, 0.89.0) or skips it', async () => {
     const a = actions();
     await render(review(chart(), a));
     await click(dayButton(1));
@@ -150,13 +150,41 @@ describe('[STAMP] a box\'s stamp, proposed by a contact (0.88.0, data-model 4.78
     await click(dayButton(4));
     await click(detail()!.querySelector('[data-stamp-change="s4"]'));
     const offered = [...detail()!.querySelectorAll('button[aria-pressed]')].map((b) => b.getAttribute('aria-label'));
-    expect(offered).toEqual(['Red', 'Green', 'Green with a baby', 'White with a baby']);
+    expect(offered).toEqual(['Red', 'Green', 'Green with a baby', 'White with a baby', 'Yellow', 'Yellow with a baby']);
     await click(buttons(detail()!).find((b) => b.getAttribute('aria-label') === 'Green')!);
     await click(button('Save', detail()!));
     expect(a.correct.mock.calls.at(-1)).toEqual(['s4', expect.objectContaining({ itemKey: STAMP_ITEM, content: { method: 'creighton', stamp: 'green' } }), expect.any(Number), undefined, ['s4']]);
     await click(dayButton(2));
     await click(detail()!.querySelector('[data-stamp-skip="s2"]'));
     expect(a.dismiss.mock.calls.at(-1)!.slice(0, 2)).toEqual([['s2'], 'skip']);
+  });
+
+  it('[STAMP3Y] (0.89.0, data-model 4.79.0) a yellow sticker is shown and confirmed as any other, no wording of its own', async () => {
+    const a = actions();
+    const texts = JSON.stringify(CONVERSATION_TEXTS);
+    expect(texts).not.toMatch(/instruct|monitri/i);
+    await render(review(chart([mucus('k5', 5, '10KL'), stamp('s5', 5, 'yellow'), stamp('s6', 6, 'yellow-baby')]), a));
+    const strip = container.querySelector('[data-chart-stamps]')!;
+    expect([...strip.querySelectorAll('[data-chart-stamp-swatch]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Day 1: White with a baby', 'Day 2: Green', 'Day 4: Red', 'Day 5: Yellow', 'Day 6: Yellow with a baby']);
+    await click(container.querySelector('[data-chart-stamps-confirm]'));
+    await click(container.querySelector('[data-chart-stamps-check]')!.querySelector('[data-chart-stamps-yes]'));
+    expect(a.confirm.mock.calls.map((x) => [x[0], x[3]])).toEqual([[['s1', 's2', 's4', 's5', 's6'], ['s1', 's2', 's4', 's5', 's6']]]);
+    await click(dayButton(5));
+    const d = detail()!;
+    expect(d.querySelector('[data-chart-stamp="s5"]')!.textContent).toContain('Sticker: Yellow');
+    expect(d.querySelector('[data-chart-stamp="s5"] [data-stamp-swatch="yellow"]')).not.toBeNull();
+    await click(d.querySelector('[data-stamp-confirm="s5"]'));
+    expect(a.confirm.mock.calls.at(-1)).toEqual([['s5'], expect.any(Number), undefined, ['s5']]);
+  });
+
+  it('[STAMP4Y] a yellow sticker that differs from the writing: the same card as any colour', async () => {
+    const a = actions();
+    await render(review(chart([mucus('k6', 6, 'H', DIFFERS), stamp('s6', 6, 'yellow', DIFFERS)]), a));
+    await click(dayButton(6));
+    const d = detail()!;
+    expect(d.querySelector('[data-ask-text]')!.textContent).toBe('The sticker looks Yellow. The writing reads H. Check both against your chart.');
+    await click(button('Yes, both as shown', d));
+    expect(a.confirm.mock.calls.at(-1)).toEqual([['k6', 's6'], expect.any(Number), undefined, ['s6']]);
   });
 
   it('[STAMP4] a box whose sticker and writing differ: one card, both shown; Yes names every part, the sticker shown; each part changed alone', async () => {

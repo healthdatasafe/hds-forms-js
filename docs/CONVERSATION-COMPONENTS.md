@@ -36,6 +36,7 @@ the item's kind and code, never on an app code.
 | 0.86.0 | ≥ 2.115.1 (≥ 2.120.0 for the incremental reads) | as 0.85.0 |
 | 0.87.0 to 0.87.1 | ≥ 2.121.0 (`isAsk`, `askBoxOf`) | ≥ 4.77.0 (status `ask`), and hds-feminine-cycle-ui ≥ 0.18.0 |
 | 0.88.0 | ≥ 2.122.0 (`stampsShown`) | ≥ 4.78.0 (a box's stamp, `stamp-differs`), and hds-feminine-cycle-ui ≥ 0.23.0 |
+| 0.89.0 | ≥ 2.123.0 (a yellow stamp confirmable) | ≥ 4.79.0 (a yellow stamp as any other, per relationship) |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it
@@ -355,7 +356,9 @@ day · Not sure), one answer for that box only; drawn as a box not read until sh
 the codes' Confirm or a row's confirm; confirmed only from what shows it, each confirm or correct passing it in
 `stampsShown` (hds-lib ≥ 2.122.0 refuses any other): the row's sticker strip under a dated row (its swatches by day,
 "Check the n stickers of {row}", then "Yes" beside the row's band: 2 taps), the day's sticker line (Confirm the sticker ·
-Change the sticker, among the method's stickers, never yellow · Not this sticker). A box whose stamp and writing differ
+Change the sticker, among all the method's stickers, yellow included since 0.89.0 · Not this sticker). A yellow or
+yellow + baby sticker (0.89.0, data-model 4.79.0, proposed per relationship) is shown and confirmed as any other, with no
+wording of its own. A box whose stamp and writing differ
 (`stamp-differs`) is one `AskCard`: both shown, Yes, both as shown · Change the sticker · Change the writing · Not sure.
 Confirms of values that are not stamps are unchanged. The
 host imports the chart's stylesheet: `import 'hds-feminine-cycle-ui/cycle-chart.css'`. Fixtures: the test app's Chart
