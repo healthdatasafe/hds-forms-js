@@ -568,17 +568,19 @@ function actionsFor (
   };
   const r = rel as any;
   const noted = (note?: string): { note?: string } => (note != null && note !== '' ? { note } : {});
+  // 0.88.0 (hds-lib 2.122.0): the stamps her screen showed, passed only when there are some
+  const shown = (stampsShown?: string[]): { stampsShown?: string[] } => (stampsShown != null && stampsShown.length > 0 ? { stampsShown } : {});
   const refusedManaged = async (): Promise<ConversationOutcome> => ({ ok: false, reason: 'managed-session' });
   // hds-lib 2.92.0 (data-model 4.63.0): a delegate's values carry the role it declared
   const acting = managed?.role != null ? { actingAs: { role: managed.role } } : {};
   const base: ConversationActions = {
-    confirm: async (candidateIds, shownAt, note) => notAnswered(await call(async () => {
+    confirm: async (candidateIds, shownAt, note, stampsShown) => notAnswered(await call(async () => {
       await provisionFor(proposedKeys(candidateIds));
-      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: candidateIds.map((candidateId) => ({ candidateId, action: 'confirm' as const })), shownAt, engines, ...noted(note), ...acting } as any);
+      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: candidateIds.map((candidateId) => ({ candidateId, action: 'confirm' as const })), shownAt, engines, ...noted(note), ...acting, ...shown(stampsShown) } as any);
     })),
-    correct: (candidateId, correction, shownAt, note) => call(async () => {
+    correct: (candidateId, correction, shownAt, note, stampsShown) => call(async () => {
       await provisionFor([correction.itemKey]);
-      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: [{ candidateId, action: 'correct', correction }], shownAt, engines, ...noted(note), ...acting } as any);
+      return await cmcConversation.acceptProposedValues(connection, r, { about, decisions: [{ candidateId, action: 'correct', correction }], shownAt, engines, ...noted(note), ...acting, ...shown(stampsShown) } as any);
     }),
     dismiss: (candidateIds, action, shownAt, note) => call(() => cmcConversation.answerProposedValues(connection, r, { about, candidateIds, action, shownAt, ...noted(note) })),
     answer: (questionId, a, shownAt, note) => call(() => cmcConversation.answerQuestion(connection, r, { questionId, ...a, shownAt, ...noted(note) })),

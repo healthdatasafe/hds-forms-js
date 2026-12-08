@@ -15,6 +15,8 @@ import { anchorOn, shownAtOf } from './rowBlock';
 import { blockText, confirmsValues, useConversationRun, type ConversationActions, type StepFiling } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { StepFilingChoice } from './StepFilingChoice';
+import { isStampValue, stampOf } from './stamps';
+import { StampSwatch } from './StampSwatch';
 import { useStepFiling, type StepFilingTick } from './useStepFiling';
 import { progressText, toDateText, type ConversationProgress, type ConversationStep } from './nextStep';
 import { btn, bubbleIn, cx, small } from './ui';
@@ -181,11 +183,15 @@ export function ConversationStepBubble ({
     const value = c.proposal != null ? proposalText(c.proposal) : null;
     const anchor = anchorOn(c.anchor, c.about);
     const docOpen = showDoc === step.key || (showDoc == null && c.status === 'check');
+    // 0.88.0 (4.78.0): a box's stamp, its swatch above; confirmed or corrected only while the box's crop is shown too
+    const stamp = isStampValue(c) ? stampOf(c.proposal) : null;
+    const shownStamps = stamp != null && docOpen ? [pv.candidateId] : [];
     // "I read {printed}." with the printed line in bold, in the sentence's own order
     const [readBefore, readAfter = ''] = tx('step.read').split('{printed}');
     body = (
       <div className='space-y-2'>
         <p className='text-sm'>{readBefore}<span className='font-semibold'>{lineText(c)}</span>{readAfter}</p>
+        {stamp != null && <p data-step-stamp=''><StampSwatch method={stamp.method} stamp={stamp.stamp} size={28} /></p>}
         {item != null && value != null && <p className='text-sm font-semibold'>{saveText(pv, item, value, 'step.save', 'step.saveOn')}</p>}
         {c.status === 'check' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('step.check')}</p>}
         {frequencyMissing(c) && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-no-frequency=''>{tx('grid.noFrequency')}</p>}
@@ -196,7 +202,7 @@ export function ConversationStepBubble ({
             <ValueCorrectionEditor
               proposal={c.proposal}
               busy={busy != null}
-              onSubmit={(correction) => { if (actions != null) run('x', () => actions.correct(pv.candidateId, correction, shownAt, noteArg), () => setCorrecting(null)); }}
+              onSubmit={(correction) => { if (actions != null) run('x', () => shownStamps.length > 0 ? actions.correct(pv.candidateId, correction, shownAt, noteArg, shownStamps) : actions.correct(pv.candidateId, correction, shownAt, noteArg), () => setCorrecting(null)); }}
               onCancel={() => setCorrecting(null)}
             />
             )
@@ -204,8 +210,8 @@ export function ConversationStepBubble ({
             <>
               <ManagedLine actions={actions} className={small} />
               <div className='flex flex-wrap gap-2'>
-                <button type='button' className={btn.primary} disabled={!writes} onClick={() => run('c', () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('confirm')}</button>
-                <button type='button' className={btn.outline} disabled={!writes || c.proposal == null} onClick={() => setCorrecting(step.key)}>{tx('correct')}</button>
+                <button type='button' className={btn.primary} disabled={!writes || (stamp != null && !docOpen)} onClick={() => run('c', () => shownStamps.length > 0 ? actions.confirm([pv.candidateId], shownAt, noteArg, shownStamps) : actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('confirm')}</button>
+                <button type='button' className={btn.outline} disabled={!writes || c.proposal == null || (stamp != null && !docOpen)} onClick={() => setCorrecting(step.key)}>{tx('correct')}</button>
                 <button type='button' className={btn.ghost} disabled={!can} onClick={() => run('d', () => actions.dismiss([pv.candidateId], 'duplicate', shownAt, noteArg))}>{tx('duplicate')}</button>
                 <button type='button' className={btn.ghost} disabled={!can} onClick={() => { if (onLater != null) onLater(pv.candidateId); else run('s', () => actions.dismiss([pv.candidateId], 'skip', shownAt, noteArg)); }}>{tx('step.later')}</button>
               </div>
@@ -233,8 +239,8 @@ export function ConversationStepBubble ({
         <ManagedLine actions={actions} className={small} />
         <AskCard
           asks={step.values} can={can} writes={writes}
-          onConfirm={(ids) => { if (actions != null) run('k', () => actions.confirm(ids, shownAt, noteArg)); }}
-          onCorrect={(id, correction) => { if (actions != null) run('k', () => actions.correct(id, correction, shownAt, noteArg)); }}
+          onConfirm={(ids, stamps) => { if (actions != null) run('k', () => stamps.length > 0 ? actions.confirm(ids, shownAt, noteArg, stamps) : actions.confirm(ids, shownAt, noteArg)); }}
+          onCorrect={(id, correction, stamps) => { if (actions != null) run('k', () => stamps.length > 0 ? actions.correct(id, correction, shownAt, noteArg, stamps) : actions.correct(id, correction, shownAt, noteArg)); }}
           onSkip={(ids) => { if (actions != null) run('k', () => actions.dismiss(ids, 'skip', shownAt, noteArg)); }}
           onEnter={actions != null && onEnterDay != null && date != null ? (ids) => onEnterDay({ date, candidateIds: ids }) : null}
           sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
@@ -373,7 +379,8 @@ export function ConversationStepBubble ({
                   <li key={pv.item.id} className='text-sm' data-candidate={pv.candidateId}>
                     <span className='font-medium'>{lineText(c)}</span>
                     {item != null && value != null && <span className={cx(small, 'block')}>{saveText(pv, item, value, 'wouldSave', 'wouldSaveOn')}</span>}
-                    {actions != null && (
+                    {/* 0.88.0: never a box's stamp, not shown here */}
+                    {actions != null && !isStampValue(c) && (
                       <button type='button' className={btn.link} disabled={!writes} onClick={() => run('a' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt, noteArg))}>{tx('addAnyway')}</button>
                     )}
                   </li>

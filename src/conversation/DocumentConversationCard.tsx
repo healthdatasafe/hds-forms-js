@@ -15,6 +15,7 @@ import { anchorOn, batchCandidates, isWritten, rowBlock, shownAtOf, undatedTwins
 import { ValueLine, ValueReview } from './ValueParts';
 import { confirmsValues, useConversationRun, type ConversationActions } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
+import { isStampValue } from './stamps';
 import type { RememberNameOptions } from './otherNames';
 import { btn, card, cx, muted, small } from './ui';
 
@@ -185,8 +186,8 @@ export function DocumentConversationCard ({
                     <div className='mt-2' data-ask-of={pv.candidateId}>
                       <AskCard
                         asks={askCardOf.get(pv.candidateId)!} can={can && askReady} writes={writes && askReady}
-                        onConfirm={(ids) => { if (actions != null) run('k:' + pv.candidateId, () => actions.confirm(ids, shownAt)); }}
-                        onCorrect={(id, c) => { if (actions != null) run('k:' + pv.candidateId, () => actions.correct(id, c, shownAt)); }}
+                        onConfirm={(ids, stamps) => { if (actions != null) run('k:' + pv.candidateId, () => stamps.length > 0 ? actions.confirm(ids, shownAt, undefined, stamps) : actions.confirm(ids, shownAt)); }}
+                        onCorrect={(id, c, stamps) => { if (actions != null) run('k:' + pv.candidateId, () => stamps.length > 0 ? actions.correct(id, c, shownAt, undefined, stamps) : actions.correct(id, c, shownAt)); }}
                         onSkip={(ids) => { if (actions != null) run('k:' + pv.candidateId, () => actions.dismiss(ids, 'skip', shownAt)); }}
                         sourceOf={sourceOf} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
                       />
@@ -216,7 +217,7 @@ export function DocumentConversationCard ({
                       )}
                     </>
                   )}
-                  {!written && pv.state === 'duplicate' && block == null && actions != null && (
+                  {!written && pv.state === 'duplicate' && block == null && actions != null && !isStampValue(pv.item.content) && (
                     <div className='mt-2 flex flex-wrap gap-2'>
                       <button type='button' className={btn.outline} disabled={!writes} onClick={() => run('a:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt))}>{tx('addAnyway')}</button>
                     </div>
@@ -224,9 +225,9 @@ export function DocumentConversationCard ({
                   {open && (
                     <ValueReview
                       pv={pv} sourceOf={sourceOf} busy={busy != null} correcting={correcting} loadPdfJs={loadPdfJs} pdfOptions={pdfOptions}
-                      onConfirm={() => actions != null && run('c:' + pv.candidateId, () => actions.confirm([pv.candidateId], shownAt), () => setReviewing(null))}
+                      onConfirm={() => actions != null && run('c:' + pv.candidateId, () => isStampValue(pv.item.content) ? actions.confirm([pv.candidateId], shownAt, undefined, [pv.candidateId]) : actions.confirm([pv.candidateId], shownAt), () => setReviewing(null))}
                       onCorrect={() => setCorrecting(true)}
-                      onSubmitCorrection={(c) => actions != null && run('x:' + pv.candidateId, () => actions.correct(pv.candidateId, c, shownAt), () => { setReviewing(null); setCorrecting(false); })}
+                      onSubmitCorrection={(c) => actions != null && run('x:' + pv.candidateId, () => isStampValue(pv.item.content) ? actions.correct(pv.candidateId, c, shownAt, undefined, [pv.candidateId]) : actions.correct(pv.candidateId, c, shownAt), () => { setReviewing(null); setCorrecting(false); })}
                       onCancelCorrection={() => setCorrecting(false)}
                       onDuplicate={() => actions != null && run('d:' + pv.candidateId, () => actions.dismiss([pv.candidateId], 'duplicate', shownAt), () => setReviewing(null))}
                       onClose={() => { setReviewing(null); setCorrecting(false); }}

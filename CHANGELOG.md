@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-08
+
+Needs hds-lib ≥ **2.122.0** and hds-feminine-cycle-ui ≥ **0.23.0** (peer ranges raised: `acceptProposedValues({ stampsShown })`;
+`sameLayer` no longer makes a day she has differ for a proposed stamp alone). data-model 4.78.0's release order lists this version:
+no contact writes a stamp before the apps that show it are released.
+
+**For partners (an app that embeds these components or calls hds-lib itself):** confirms and corrections of values that are not
+stamps are unchanged; nothing to do for them. Only a box's stamp (`fertility-cycles-chart-stamp`) needs `stampsShown`, and only
+from a screen that showed that stamp (its colour) with its box's crop: hds-lib 2.122.0 refuses any other confirm of a stamp
+(`stamp-not-shown`) and writes the rest. An app that does not show stamps may leave them open, or `skip` them once seen.
+
+### Added (plan 128 D97, D111, data-model 4.78.0: a box's stamp, proposed by a contact; reason `stamp-differs`)
+
+- **`ChartReview`**: a box's stamp is drawn on the chart (hds-feminine-cycle-ui draws it, beside her record as a swatch) and is
+  never in a row's or a day's confirm of the codes. **The row's sticker strip** (D97 design § 1): under a dated row, its open
+  stamps as swatches by day (a tap opens that day), "Check the n stickers of {row}", then beside the row's picture band "Yes":
+  2 taps a row, the confirm naming the stamps only, each in `stampsShown`. **The day's panel**: a line "Sticker: {name}" with its
+  swatch and its own answers, Confirm the sticker, Change the sticker, Not this sticker (`skip`); a day she recorded the same
+  without a sticker stays to check for it. `ChartDayRef.stampIds` and `ChartSelectionInfo.stampIds` (D80, additive): the box's
+  stamps drawn, never in `candidateIds`.
+- **`AskCard`, a box whose sticker and writing differ** (`stamp-differs`): "The sticker looks {stamp}. The writing reads {value}.
+  Check both against your chart." with the sticker's swatch; **Yes, both as shown** (one confirm naming every part, the sticker in
+  `stampsShown`), **Change the sticker**, **Change the writing**, **Not sure**. Its badge now says the box's reason (it always said
+  "Marked "?""): `reason.stamp-differs` "Sticker and writing differ"; a reason this version does not know: "Check this".
+  `onConfirm(ids, stampsShown)` and `onCorrect(id, correction, stampsShown)` (second / third argument added).
+- **`ConversationActions.confirm(…, note, stampsShown)` and `correct(…, note, stampsShown)`**: the stamps the screen showed;
+  `useDocumentConversations` passes them to hds-lib (only when there are some). A host's own actions that ignore it get the stamp
+  refused by hds-lib, nothing else changes.
+- **A stamp is corrected with the method's stickers** (`ValueCorrectionEditor`, through `StampGridPicker mode='stamp'`): never one
+  offered on the instructor's instruction only (yellow), unless it is the one proposed; `hdsExtraction.corrected` as any correction.
+- **The step and the conversation card**: a stamp's value step shows its swatch above, and is confirmed or corrected only while
+  the box's crop is shown (with `stampsShown`); `ValueLine` and `ValueReview` show the swatch; "Add anyway" is never offered on a
+  stamp (not shown with its crop there).
+- `StampSwatch`, `isStampValue`, `stampOf`, `stampLabel`, `stampIdsOf`, `STAMP_ITEM_KEY`; texts `ask.stamp-differs`,
+  `ask.confirmBoth`, `ask.changeStamp`, `ask.changeWriting`, `reason.stamp-differs`, `stamp.*`, `chart.stamps*`, `chart.stampDay`
+  in five languages (fr, es, it, pt-BR to review). Test `stamps.test.tsx`.
+
+### Changed
+
+- Dev pins hds-lib 2.122.0 and hds-feminine-cycle-ui 0.23.0 (were 2.121.0 and 0.19.1). The incremental-read tests' fake account
+  answers `accessInfo` as her own access: hds-lib ≥ 2.121.1 reads the items whole after an alert changed when the access gets no
+  deletion records (test only).
+
 ## [0.87.1] - 2026-12-07
 
 Works with hds-lib ≥ 2.121.0, as 0.87.0.

@@ -15,6 +15,8 @@ import type { RowBlock } from './rowBlock';
 import { rowDaySourceOf, type RowDaySource } from './rowDaySuggestion';
 import { isWritten, shownAtOf } from './rowBlock';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
+import { stampLabel, stampOf } from './stamps';
+import { StampSwatch } from './StampSwatch';
 import { btn, card, cx, muted, small } from './ui';
 
 /** The method whose paper chart is read (the only one hds-feminine-cycle-ui draws a chart of yet) */
@@ -104,6 +106,8 @@ export interface ChartSelectionInfo extends ChartSelection {
   notReadIds: string[];
   /** 0.87.0 (data-model 4.77.0): its parts the chart marks unsure, asked on their own card, not answered yet */
   askIds: string[];
+  /** 0.88.0 (data-model 4.78.0): its stamp a contact proposed, drawn (open, confirmed or corrected); never in `candidateIds` */
+  stampIds: string[];
   /** Where the box is on the document (`page`, `bbox` in percent: x, y, width, height, origin top left) */
   anchor: ChartAnchor | null;
 }
@@ -112,6 +116,22 @@ type Selected = ChartSelection;
 
 const MEANWHILE = new Set(['changed-since-shown', 'answered', 'replaced', 'unknown-candidate']);
 const CONFIRMABLE = new Set(['clear', 'check']);
+
+/**
+ * The band of the document that holds these boxes (0.88.0): the smallest box around those on the first one's attachment and
+ * page; null when none has a `bbox`.
+ */
+function bandOf (anchors: Array<ChartAnchor | null>): ChartAnchor | null {
+  const boxes = anchors.filter((a): a is ChartAnchor & { bbox: [number, number, number, number] } => a?.bbox != null);
+  if (boxes.length === 0) return null;
+  const first = boxes[0];
+  const same = boxes.filter((a) => a.page === first.page && (a.attachmentId ?? null) === (first.attachmentId ?? null));
+  const x = Math.min(...same.map((a) => a.bbox[0]));
+  const y = Math.min(...same.map((a) => a.bbox[1]));
+  const right = Math.max(...same.map((a) => a.bbox[0] + a.bbox[2]));
+  const bottom = Math.max(...same.map((a) => a.bbox[1] + a.bbox[3]));
+  return { ...first, bbox: [x, y, right - x, bottom - y] };
+}
 
 /** `day` moved by `n` days, `YYYY-MM-DD` */
 function dayPlus (day: string, n: number): string {
@@ -158,6 +178,8 @@ export function ChartReview ({
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [rowOpen, setRowOpen] = useState<string | null>(null);
+  // 0.88.0: the row whose sticker strip she is checking
+  const [stampsOpen, setStampsOpen] = useState<string | null>(null);
   // one row's check at a time: the one she opens comes into view, its row named (provisional, Fable, D64)
   const rowCheckRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -225,11 +247,16 @@ export function ChartReview ({
     const pv = pvs.get(id);
     return pv?.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content);
   });
+  // 0.88.0 (4.78.0): a box's stamp, answerable once its day is placed, only from what shows it
+  const stampsOf = (ref: ChartDayRef | null): string[] => (ref?.stampIds ?? []).filter((id) => {
+    const pv = pvs.get(id);
+    return pv?.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content);
+  });
   const actionable = (day: ChartDay<any>): boolean => {
     const ref = refOf(day);
     if (ref == null) return false;
     // a day the same as hers stays one to check while its values are open: she says it is already in her record
-    return openOf(ref).length > 0 || ref.notReadIds.length > 0 || asksOf(ref).length > 0;
+    return openOf(ref).length > 0 || ref.notReadIds.length > 0 || asksOf(ref).length > 0 || stampsOf(ref).length > 0;
   };
   const checkOpts = { actionable };
   const shownAtKey = (key: string): number => {
@@ -245,7 +272,7 @@ export function ChartReview ({
     if (sel == null || m == null) return null;
     const d = m.cycles.find((c) => c.id === sel.cycleId)?.days.find((x) => x.day === sel.day) ?? null;
     const ref = d != null ? refOf(d) : null;
-    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], askIds: [...(ref?.askIds ?? [])], anchor: ref?.anchor ?? null };
+    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], askIds: [...(ref?.askIds ?? [])], stampIds: [...(ref?.stampIds ?? [])], anchor: ref?.anchor ?? null };
   };
   const select = (sel: Selected | null): void => {
     if (!controlled) setOwnSelected(sel);
@@ -327,10 +354,78 @@ export function ChartReview ({
   // the day's detail sits under its own row, above the next row and the legend: on a phone no scroll to reach it
   const rowNote = (c: ChartCycle<any>): ReactNode => {
     const confirm = rowConfirm(c);
+    const stamps = rowStamps(c);
     // with renderDayPanel (0.76.0, D80) the host places the panel: never under its row
     const here = renderDayPanel == null && cycle != null && day != null && c.id === cycle.id ? detail : null;
-    if (confirm == null && here == null) return null;
-    return <>{confirm}{here != null && <div className='mt-2'>{here}</div>}</>;
+    if (confirm == null && stamps == null && here == null) return null;
+    return <>{confirm}{stamps}{here != null && <div className='mt-2'>{here}</div>}</>;
+  };
+
+  /**
+   * 0.88.0 (data-model 4.78.0, D97): the row's sticker strip, its open stamps as swatches by day (a tap opens that day), and
+   * their check in 2 taps: "Check the n stickers of {row}", then, beside the row's picture band, "Yes". The confirm names the
+   * stamps only, each in `stampsShown`; never the codes, never a stamp the strip does not show.
+   */
+  const rowStamps = (c: ChartCycle<any>): ReactNode => {
+    const ref = (c.ref as ChartRowRef | undefined) ?? null;
+    if (ref == null || c.startDate == null) return null;
+    const items = c.days.flatMap((d) => stampsOf(refOf(d)).map((id) => ({ day: d.day, id, anchor: refOf(d)!.anchor, stamp: stampOf(pvs.get(id)!.item.content.proposal) })));
+    if (items.length === 0) return null;
+    const name = rowName(ref);
+    const ids = items.map((x) => x.id);
+    const n = ids.length;
+    const strip = (
+      <ul className='mt-1 flex flex-wrap gap-1' aria-label={tx('chart.stampsStrip', { row: name })}>
+        {items.map((x) => (
+          <li key={x.id}>
+            <button
+              type='button' className={cx(btn.ghost, 'min-h-11 px-1')} data-chart-stamp-swatch={x.id}
+              aria-label={tx('chart.stampDay', { n: x.day, stamp: x.stamp != null ? stampLabel(x.stamp.method, x.stamp.stamp) : '' })}
+              onClick={() => select({ cycleId: c.id, day: x.day })}
+            >
+              {x.stamp != null && <StampSwatch method={x.stamp.method} stamp={x.stamp.stamp} named={false} size={20} />}
+              <span aria-hidden='true' className='ml-1 text-xs'>{x.day}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+    if (actions == null) return <div className='mt-1' data-chart-stamps={c.id}><p className={small}>{tx('chart.stampsStrip', { row: name })}</p>{strip}</div>;
+    if (stampsOpen !== c.id) {
+      return (
+        <div className='mt-1' data-chart-stamps={c.id}>
+          <p className={small}>{tx('chart.stampsStrip', { row: name })}</p>
+          {strip}
+          <button type='button' className={btn.outline} disabled={!can} data-chart-stamps-confirm={c.id} onClick={() => setStampsOpen(c.id)}>
+            {n === 1 ? tx('chart.stampsConfirmOne', { row: name }) : tx('chart.stampsConfirm', { row: name, n })}
+          </button>
+        </div>
+      );
+    }
+    const at = shownAt(ids);
+    const band = bandOf(items.map((x) => x.anchor));
+    return (
+      <div className={cx(card, 'mt-2 space-y-2')} data-chart-stamps-check={c.id}>
+        <p className='text-sm'>{tx('chart.stampsCheck', { row: name })}</p>
+        {strip}
+        <AnchoredDocumentView
+          source={sourceOf(band?.attachmentId ?? ref.attachmentId ?? undefined)}
+          anchor={band != null ? { page: band.page, bbox: band.bbox } : null}
+          label={tx('chart.stampsStrip', { row: name })}
+          loadPdfJs={loadPdfJs}
+          pdfOptions={pdfOptions}
+        />
+        <div className='flex flex-wrap gap-2'>
+          <button
+            type='button' className={btn.primary} disabled={!can} data-chart-stamps-yes={c.id}
+            onClick={async () => { if (await run(ids, () => actions.confirm(ids, at, undefined, ids))) setStampsOpen(null); }}
+          >
+            {n === 1 ? tx('chart.stampsYesOne') : tx('chart.stampsYes', { n })}
+          </button>
+          <button type='button' className={btn.ghost} disabled={busy} onClick={() => setStampsOpen(null)}>{tx('cancel')}</button>
+        </div>
+      </div>
+    );
   };
 
   /** 0.77.0 (askRowDays): the row's day asked in the row, while its question waits */
@@ -511,7 +606,7 @@ export function ChartReview ({
   const refusedDays = new Set(refusedIds);
   const renderDay = (d: ChartDay<any>): ReactNode => {
     const r = refOf(d);
-    if (r == null || ![...r.candidateIds, ...r.notReadIds, ...r.askIds].some((id) => refusedDays.has(id))) return null;
+    if (r == null || ![...r.candidateIds, ...r.notReadIds, ...r.askIds, ...r.stampIds].some((id) => refusedDays.has(id))) return null;
     return <span className='block text-xs font-bold text-red-700 dark:text-red-400' data-chart-refused=''><span aria-hidden='true'>!</span><span className='sr-only'>{tx('chart.refusedMark')}</span></span>;
   };
 
@@ -695,14 +790,15 @@ function DayDetail ({
   const askPvs = (dayRef?.askIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null && pv.state === 'open');
   const askIds = askPvs.map((pv) => pv.candidateId);
   // 0.77.0 (4.66.0): an undated value is shown as read, never answered: no confirm, change, skip or entry on it
-  const undated = [...read, ...askPvs].some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
+  const stampViews = (dayRef?.stampIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null);
+  const undated = [...read, ...askPvs, ...stampViews].some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
   const open = read.filter((pv) => pv.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content)).map((pv) => pv.candidateId);
   const notReadIds = notReadPvs.map((pv) => pv.candidateId);
   const dated = cycle.startDate != null && day.date != null;
   const state = day.draft?.state;
   const title = [cycle.title, tx('chart.day', { n: day.day }), day.date != null ? dayText(day.date, lang) : null].filter(Boolean).join(' · ');
   const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
-  const first = read[0] ?? notReadPvs[0] ?? askPvs[0];
+  const first = read[0] ?? notReadPvs[0] ?? askPvs[0] ?? stampViews[0];
   const label = first != null ? lineText(first.item.content) : title;
   const replaceKey = `${cycle.id}:${day.day}`;
 
@@ -791,11 +887,53 @@ function DayDetail ({
       <div data-chart-ask=''>
         <AskCard
           asks={askPvs} can={can} writes={can} undatedNote={false}
-          onConfirm={(ids) => { if (actions != null) act(ids, () => actions.confirm(ids, askAt)); }}
-          onCorrect={(id, correction) => { if (actions != null) act([id], () => actions.correct(id, correction, askAt)); }}
+          onConfirm={(ids, stamps) => { if (actions != null) act(ids, () => stamps.length > 0 ? actions.confirm(ids, askAt, undefined, stamps) : actions.confirm(ids, askAt)); }}
+          onCorrect={(id, correction, stamps) => { if (actions != null) act([id], () => stamps.length > 0 ? actions.correct(id, correction, askAt, undefined, stamps) : actions.correct(id, correction, askAt)); }}
           onSkip={(ids) => { if (actions != null) act(ids, () => actions.dismiss(ids, 'skip', askAt)); }}
           onEnter={actions != null && onEnterDay != null && dated ? (ids) => onEnterDay({ date: day.date!, candidateIds: ids }) : null}
         />
+      </div>
+      )
+    : null;
+
+  // 0.88.0 (4.78.0, D97): the box's sticker, its swatch on its own line with its own answers (never the codes' Confirm),
+  // confirmed or changed with the stamp in `stampsShown`, the box's crop below
+  const stampPvs = stampViews;
+  const openStamps = stampPvs.filter((pv) => pv.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content)).map((pv) => pv.candidateId);
+  const stampAt = shownAt(openStamps);
+  const stampLines = stampPvs.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
+    ? (
+      <div className='space-y-2' data-chart-day-stamps=''>
+        {stampPvs.map((pv) => {
+          const s = stampOf(pv.item.content.proposal);
+          const id = pv.candidateId;
+          const answerable = actions != null && openStamps.includes(id);
+          return (
+            <div key={id} data-chart-stamp={id}>
+              <p className='flex flex-wrap items-center gap-2 text-sm'>
+                <span>{tx('stamp.line', { stamp: s != null ? stampLabel(s.method, s.stamp) : lineText(pv.item.content) })}</span>
+                {s != null && <StampSwatch method={s.method} stamp={s.stamp} named={false} size={24} />}
+              </p>
+              {pv.state === 'confirmed' && <p className={small}>{tx('state.confirmed')}</p>}
+              {pv.state === 'corrected' && <p className={small}>{tx('state.corrected')}</p>}
+              {answerable && correcting === id && pv.item.content.proposal != null && (
+                <ValueCorrectionEditor
+                  proposal={pv.item.content.proposal}
+                  busy={busy}
+                  onSubmit={(correction) => { act([id], () => actions!.correct(id, correction, stampAt, undefined, [id])); }}
+                  onCancel={() => setCorrecting(null)}
+                />
+              )}
+              {answerable && correcting !== id && (
+                <div className='mt-1 flex flex-wrap gap-2'>
+                  <button type='button' className={btn.primary} disabled={!can || !dated} data-stamp-confirm={id} onClick={() => { act([id], () => actions!.confirm([id], stampAt, undefined, [id])); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('stamp.confirm')}</button>
+                  <button type='button' className={btn.outline} disabled={!can || !dated} data-stamp-change={id} onClick={() => setCorrecting(id)}>{tx('ask.changeStamp')}</button>
+                  <button type='button' className={btn.ghost} disabled={!can} data-stamp-skip={id} onClick={() => { act([id], () => actions!.dismiss([id], 'skip', stampAt)); }}>{tx('stamp.skip')}</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
       )
     : null;
@@ -836,9 +974,10 @@ function DayDetail ({
       {undated && <p className={small} data-chart-undated=''>{tx('chart.undatedValues')}</p>}
       {!dated && !undated && <p className={small}>{askRowDays ? tx('chart.undatedValues') : tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
       {answers}
+      {stampLines}
       {unread}
       {asked}
-      {answers == null && unread == null && asked == null && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
+      {answers == null && unread == null && asked == null && openStamps.length === 0 && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
       {showCrop && (

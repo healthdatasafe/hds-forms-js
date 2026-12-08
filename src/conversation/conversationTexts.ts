@@ -366,6 +366,8 @@ export const CONVERSATION_TEXTS = {
   'reason.not-read': { en: 'Not read: there is writing in this box. Look at it on your document.', fr: 'Non lu : quelque chose est écrit dans cette case. Regardez-la sur votre document.', es: 'No leído: hay algo escrito en esta casilla. Revísela en su documento.', it: "Non letto: in questa casella c'è qualcosa di scritto. La controlli sul suo documento.", 'pt-BR': 'Não lido: há algo escrito neste quadro. Confira no seu documento.' },
   // 0.87.0 (data-model 4.77.0): the badge of a box the chart marks unsure (es, it, pt-BR to review)
   'reason.marked-unsure': { en: 'Marked "?"', fr: 'Marqué « ? »', es: 'Marcado «?»', it: 'Segnato «?»', 'pt-BR': 'Marcado "?"' },
+  // 0.88.0 (data-model 4.78.0): fr, es, it, pt-BR to review
+  'reason.stamp-differs': { en: 'Sticker and writing differ', fr: 'Timbre et écriture diffèrent', es: 'El sello y la escritura no coinciden', it: 'Timbro e scritta non coincidono', 'pt-BR': 'O selo e a escrita não coincidem' },
   'reason.unknown': { en: 'Not saved.', fr: 'Non enregistré.', es: 'No guardado.', it: 'Non salvato.', 'pt-BR': 'Não salvo.' },
   // why a value cannot be confirmed now (rowBlock)
   'block.still-reading': { en: '{name} has not finished with this document yet.', fr: '{name} n’a pas encore terminé avec ce document.', es: '{name} aún no ha terminado con este documento.', it: '{name} non ha ancora finito con questo documento.', 'pt-BR': '{name} ainda não concluiu o trabalho neste documento.' },
@@ -507,6 +509,33 @@ export const CONVERSATION_TEXTS = {
   'ask.unknown': { en: 'Please check this box against your chart.', fr: 'Vérifiez cette case sur votre tableau.', es: 'Compruebe esta casilla en su gráfica.', it: 'Controlli questa casella sulla sua tabella.', 'pt-BR': 'Confira este quadro no seu gráfico.' },
   'ask.confirm': { en: 'Yes, as read', fr: 'Oui, comme lu', es: 'Sí, como se leyó', it: 'Sì, come letto', 'pt-BR': 'Sim, como lido' },
   'ask.skip': { en: 'Not sure', fr: 'Pas sûr', es: 'No lo sé', it: 'Non so', 'pt-BR': 'Não tenho certeza' },
+  // 0.88.0 (data-model 4.78.0, D97, D111): a box's sticker, proposed; a box whose sticker and writing differ (fr, es, it, pt-BR to review)
+  'ask.stamp-differs': {
+    en: 'The sticker looks {stamp}. The writing reads {value}. Check both against your chart.',
+    fr: 'Le timbre semble {stamp}. L’écriture indique {value}. Vérifiez les deux sur votre tableau.',
+    es: 'El sello parece {stamp}. La escritura dice {value}. Compruebe ambos en su gráfica.',
+    it: 'Il timbro sembra {stamp}. La scritta riporta {value}. Controlli entrambi sulla sua tabella.',
+    'pt-BR': 'O selo parece {stamp}. A escrita diz {value}. Confira os dois no seu gráfico.'
+  },
+  'ask.confirmBoth': { en: 'Yes, both as shown', fr: 'Oui, les deux comme affichés', es: 'Sí, ambos como se muestran', it: 'Sì, entrambi come mostrati', 'pt-BR': 'Sim, os dois como mostrados' },
+  'ask.changeStamp': { en: 'Change the sticker', fr: 'Changer le timbre', es: 'Cambiar el sello', it: 'Cambia il timbro', 'pt-BR': 'Alterar o selo' },
+  'ask.changeWriting': { en: 'Change the writing', fr: 'Changer l’écriture', es: 'Cambiar la escritura', it: 'Cambia la scritta', 'pt-BR': 'Alterar a escrita' },
+  'stamp.line': { en: 'Sticker: {stamp}', fr: 'Timbre : {stamp}', es: 'Sello: {stamp}', it: 'Timbro: {stamp}', 'pt-BR': 'Selo: {stamp}' },
+  'stamp.confirm': { en: 'Confirm the sticker', fr: 'Confirmer le timbre', es: 'Confirmar el sello', it: 'Conferma il timbro', 'pt-BR': 'Confirmar o selo' },
+  'stamp.skip': { en: 'Not this sticker', fr: 'Pas ce timbre', es: 'No es este sello', it: 'Non è questo timbro', 'pt-BR': 'Não é este selo' },
+  'chart.stampsConfirm': { en: 'Check the {n} stickers of {row}', fr: 'Vérifier les {n} timbres de la {row}', es: 'Comprobar los {n} sellos de la {row}', it: 'Controlla i {n} timbri della {row}', 'pt-BR': 'Conferir os {n} selos da {row}' },
+  'chart.stampsConfirmOne': { en: 'Check the sticker of {row}', fr: 'Vérifier le timbre de la {row}', es: 'Comprobar el sello de la {row}', it: 'Controlla il timbro della {row}', 'pt-BR': 'Conferir o selo da {row}' },
+  'chart.stampsCheck': {
+    en: '{row}: do these stickers match your chart? A wrong one: tap its day, then "Not this sticker" or change it.',
+    fr: '{row} : ces timbres correspondent-ils à votre tableau ? S’il y en a un faux : touchez son jour, puis « Pas ce timbre » ou changez-le.',
+    es: '{row}: ¿coinciden estos sellos con su gráfica? Si uno no: toque su día y luego «No es este sello» o cámbielo.',
+    it: '{row}: questi timbri corrispondono alla sua tabella? Se uno è sbagliato: tocchi il suo giorno, poi «Non è questo timbro» o lo cambi.',
+    'pt-BR': '{row}: estes selos batem com o seu gráfico? Se algum estiver errado: toque no dia dele e depois em "Não é este selo" ou altere-o.'
+  },
+  'chart.stampsYes': { en: 'Yes, the {n} stickers', fr: 'Oui, les {n} timbres', es: 'Sí, los {n} sellos', it: 'Sì, i {n} timbri', 'pt-BR': 'Sim, os {n} selos' },
+  'chart.stampsYesOne': { en: 'Yes, this sticker', fr: 'Oui, ce timbre', es: 'Sí, este sello', it: 'Sì, questo timbro', 'pt-BR': 'Sim, este selo' },
+  'chart.stampsStrip': { en: 'Stickers read on {row}', fr: 'Timbres lus sur la {row}', es: 'Sellos leídos en la {row}', it: 'Timbri letti sulla {row}', 'pt-BR': 'Selos lidos na {row}' },
+  'chart.stampDay': { en: 'Day {n}: {stamp}', fr: 'Jour {n} : {stamp}', es: 'Día {n}: {stamp}', it: 'Giorno {n}: {stamp}', 'pt-BR': 'Dia {n}: {stamp}' },
   'chart.rowDayLabel': { en: 'The day of the marked box of {row}', fr: 'Le jour de la case marquée de la {row}', es: 'El día de la casilla marcada de la {row}', it: 'Il giorno della casella segnata della {row}', 'pt-BR': 'O dia do quadro marcado da {row}' },
   // 0.78.0: her day of an answered row, changed in the row while nothing of it is sent or saved
   'chart.rowDayChange': { en: 'Change the day of {row}', fr: 'Changer le jour de la {row}', es: 'Cambiar el día de la {row}', it: 'Cambia il giorno della {row}', 'pt-BR': 'Alterar o dia da {row}' },

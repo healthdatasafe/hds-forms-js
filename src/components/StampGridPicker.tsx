@@ -4,6 +4,7 @@ import {
   registry,
   RepresentationCell,
   composeCellInput,
+  stampChoices,
   type CellInput
 } from 'hds-feminine-cycle-ui';
 
@@ -22,6 +23,11 @@ export interface StampGridPickerProps {
   value: any;
   disabled?: boolean;
   onChange: (value: any) => void;
+  /**
+   * 0.88.0: `stamp` draws each option as the chart's stamp of that id (hds-feminine-cycle-ui `stampChoices`), for a stamp
+   * a person picks (`fertility-cycles-chart-stamp`). Default `observation`: each option is a native mucus value.
+   */
+  mode?: 'observation' | 'stamp';
 }
 
 export const StampGridPicker: React.FC<StampGridPickerProps> = ({
@@ -29,10 +35,12 @@ export const StampGridPicker: React.FC<StampGridPickerProps> = ({
   options,
   value,
   disabled,
-  onChange
+  onChange,
+  mode = 'observation'
 }) => {
   const rep = useMemo(() => registry.get(representationId), [representationId]);
   if (!rep) return null;
+  const stamps = mode === 'stamp' ? stampChoices(rep) : [];
 
   return (
     <div className='flex flex-wrap gap-2'>
@@ -46,7 +54,7 @@ export const StampGridPicker: React.FC<StampGridPickerProps> = ({
           type: 'vulva-mucus-inspect/9d-vector',
           content: { source: { key: rep.spec.boundMethod.methodId, sourceData: { mucus: opt.value } } }
         }];
-        const input: CellInput = composeCellInput(syntheticEvents as any, rep);
+        const input: CellInput = mode === 'stamp' ? (stamps.find((s) => s.id === optKey)?.input ?? {}) : composeCellInput(syntheticEvents as any, rep);
         const isSelected = String(value) === optKey;
         return (
           <button

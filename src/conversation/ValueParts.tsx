@@ -7,6 +7,8 @@ import { ValueCorrectionEditor } from './ValueCorrectionEditor';
 import { anchorOn, type RowBlock } from './rowBlock';
 import { btn, cx, small } from './ui';
 import { STATE_TEXT, blockText } from './conversationRun';
+import { isStampValue, stampLabel, stampOf } from './stamps';
+import { StampSwatch } from './StampSwatch';
 
 export type { ConversationOutcome, ConversationActions } from './conversationRun';
 
@@ -22,7 +24,9 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
   partly?: boolean;
 }) {
   const c = pv.item.content;
-  const proposed = c.proposal != null ? proposalText(c.proposal) : null;
+  // 0.88.0 (4.78.0): a box's stamp is seen by its swatch and name
+  const stamp = isStampValue(c) ? stampOf(c.proposal) : null;
+  const proposed = c.proposal != null && stamp == null ? proposalText(c.proposal) : null;
   const item = c.proposal != null ? itemLabel(c.proposal.itemKey) : null;
   const stateKey = written && pv.state !== 'corrected' ? STATE_TEXT.confirmed : STATE_TEXT[pv.state];
   let note: ReactNode = null;
@@ -35,6 +39,7 @@ export function ValueLine ({ pv, block, written, contactName, day = null, partly
   return (
     <div>
       <p className='text-sm'><span className='sr-only'>{tx('printedAs')}: </span><span className='font-semibold'>{lineText(c)}</span></p>
+      {stamp != null && <p className='mt-1' data-value-stamp=''><StampSwatch method={stamp.method} stamp={stamp.stamp} /></p>}
       {proposed != null && item != null && <p className={cx(small, 'mt-1')}>{day != null ? tx('wouldSaveOn', { item, value: proposed, day }) : tx('wouldSave', { item, value: proposed })}</p>}
       {frequencyMissing(c) && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400' data-no-frequency=''>{tx('grid.noFrequency')}</p>}
       {partly && <p className='mt-1 text-xs font-medium text-amber-700 dark:text-amber-400'>{tx('grid.partly')}</p>}
@@ -66,11 +71,14 @@ export interface ValueReviewProps {
 /** "Can you confirm this value is XYZ?": her document on the value's anchor, then Confirm, Correct, or already saved */
 export function ValueReview ({ pv, sourceOf, busy, correcting, onConfirm, onCorrect, onSubmitCorrection, onCancelCorrection, onDuplicate, onClose, closeLabel, showQuestion = true, loadPdfJs, pdfOptions }: ValueReviewProps) {
   const c = pv.item.content;
-  const value = (c.proposal != null ? proposalText(c.proposal) : null) ?? lineText(c);
+  // 0.88.0 (4.78.0): a box's stamp by its name, its swatch beside the crop (what her confirm of it says she saw)
+  const stamp = isStampValue(c) ? stampOf(c.proposal) : null;
+  const value = (stamp != null ? stampLabel(stamp.method, stamp.stamp) : null) ?? (c.proposal != null ? proposalText(c.proposal) : null) ?? lineText(c);
   const anchor = anchorOn(c.anchor, c.about);
   return (
     <div className='mt-3 space-y-2'>
       {showQuestion && <p className='text-sm font-semibold'>{tx('confirmQuestion', { value })}</p>}
+      {stamp != null && <p data-review-stamp=''><StampSwatch method={stamp.method} stamp={stamp.stamp} size={28} /></p>}
       <AnchoredDocumentView
         source={sourceOf(anchor?.attachmentId)}
         anchor={anchor != null ? { page: anchor.page, bbox: anchor.bbox } : null}
