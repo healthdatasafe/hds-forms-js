@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-08
+
+Needs hds-lib ≥ **2.123.0** (peer range raised: a yellow stamp confirmable as any other). data-model 4.79.0's release order
+lists this version: a contact turns yellow stamps on in a relationship only once the apps that render it are released.
+
+**For partners:** nothing to change in your code. A yellow or yellow + baby sticker a contact proposes (only in a relationship
+where it turned them on) is shown and confirmed as any other sticker: the row's strip, the day's sticker line, the
+`stamp-differs` card, `stampsShown` as for any stamp.
+
+### Changed (plan 128 D116, data-model 4.79.0: a yellow stamp proposed as any other, per relationship)
+
+- **A yellow sticker as any other.** No wording of its own in any of the five languages (none existed: the sticker's name comes
+  from hds-lib's stamp labels). Tests `[STAMP3Y]`, `[STAMP4Y]`.
+- **A stamp is corrected among all the method's stickers, yellow included** (`ValueCorrectionEditor`), whatever her preference:
+  the correction is what her chart shows. 0.88.0 offered yellow only when it was the one proposed.
+- Dev pin hds-lib 2.123.0 (was 2.122.0).
+
 ## [0.88.0] - 2026-12-08
 
 Needs hds-lib ≥ **2.122.0** and hds-feminine-cycle-ui ≥ **0.23.0** (peer ranges raised: `acceptProposedValues({ stampsShown })`;
