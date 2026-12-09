@@ -73,8 +73,11 @@ const eventTypes346: Record<string, any> = {
   }
 };
 
+// The person's language, as hds-lib's preferred locale; tests change it.
+let mockLocale = 'en';
+
 vi.mock('hds-lib', () => ({
-  localizeText: (t: any) => (typeof t === 'string' ? t : (t?.en ?? '')),
+  localizeText: (t: any) => (typeof t === 'string' ? t : (t?.[mockLocale] ?? t?.en ?? '')),
   getHDSModel: () => ({
     datasources: { forKey: (key: string) => datasources[key] },
     eventTypes: {
@@ -219,6 +222,34 @@ describe('DatasetSearch — free-text fallback', () => {
     await type(c.querySelector('input')!, 'ab');
     expect(c.textContent).not.toContain('Use “');
     expect(c.textContent).not.toContain('Nothing found');
+  });
+});
+
+describe('DatasetSearch — language hint', () => {
+  afterEach(() => { mockLocale = 'en'; });
+
+  function searchUrls (): string[] {
+    return (fetch as any).mock.calls.map((c: any[]) => String(c[0])).filter((u: string) => !u.endsWith('/sources'));
+  }
+
+  it('sends the person\'s language as lang with the query', async () => {
+    mockLocale = 'fr';
+    const c = await mount(<DatasetSearch {...base} value={null} onChange={() => {}} />);
+    await type(c.querySelector('input')!, 'diab');
+    expect(searchUrls()).toEqual(['https://example.invalid/medication?search=diab&lang=fr']);
+  });
+
+  it('sends pt-BR and de as they are', async () => {
+    for (const locale of ['pt-BR', 'de']) {
+      mockLocale = locale;
+      (fetch as any).mockClear();
+      const c = await mount(<DatasetSearch {...base} value={null} onChange={() => {}} />);
+      await type(c.querySelector('input')!, 'asma');
+      expect(searchUrls()).toEqual([`https://example.invalid/medication?search=asma&lang=${encodeURIComponent(locale)}`]);
+      act(() => { root?.unmount(); });
+      container?.remove();
+      root = null;
+    }
   });
 });
 
