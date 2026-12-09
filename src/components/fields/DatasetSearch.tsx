@@ -34,6 +34,9 @@ interface DatasetSearchProps extends FieldProps {
   onFreeText?: (text: string) => void;
 }
 
+/** The person's language, sent as `lang` so the datasource ranks terms in it first. */
+const SEARCH_LANG = { en: 'en', fr: 'fr', de: 'de', it: 'it', es: 'es', 'pt-BR': 'pt-BR' };
+
 const MAX_RECENT_EMPTY = 8;
 const MAX_RECENT_MATCHING = 6;
 const T = {
@@ -317,6 +320,9 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
       if (selectedSources.size > 0 && selectedSources.size < availableSources.length) {
         url += `&system=${[...selectedSources].join(',')}`;
       }
+      // A ranking hint, never a filter: the datasource still matches every language.
+      const lang = l(SEARCH_LANG);
+      if (lang) url += `&lang=${encodeURIComponent(lang)}`;
       const response = await fetch(url);
       const data = await response.json();
       const items = data[config.resultKey] || [];

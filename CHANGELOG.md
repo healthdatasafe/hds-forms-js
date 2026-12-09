@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-09
+
+Needs hds-lib ≥ **2.123.0**, as 0.89.0. **For partners:** nothing to change.
+
+### Added (plan 152 A: the person's language as a search hint)
+
+- **`DatasetSearch` sends the person's language** with every datasource query, as `&lang=<locale>` (`en`, `fr`, `de`,
+  `it`, `es` or `pt-BR`, from hds-lib's preferred locale). It is a ranking hint, never a filter: datasets-service ≥ 1.5.0
+  ranks `/condition` terms in that language first and still matches every language; `/medication` names a national
+  product in that language when it has one (results unchanged); other routes ignore it.
+
 ## [0.89.0] - 2026-12-08
 
 Needs hds-lib ≥ **2.123.0** (peer range raised: a yellow stamp confirmable as any other). data-model 4.79.0's release order
