@@ -201,6 +201,67 @@ describe('[CPG] granular consent (pryv authRequest.consent)', () => {
   });
 });
 
+/**
+ * A long request (a patient portal connector asks for 146 streams) reads as collapsible groups the consumer computes;
+ * without `groups` the list is exactly the flat one every other consumer renders (the account app shares the panel).
+ */
+describe('[CPGR] permission groups', () => {
+  const many = [
+    { streamId: 'body-blood-creatinine', level: 'contribute' as const, name: 'Creatinine · Blood' },
+    { streamId: 'body-urine-creatinine', level: 'contribute' as const, name: 'Creatinine · Urine' },
+    { streamId: 'body-blood-fsh', level: 'contribute' as const, name: 'FSH · Blood' },
+    { streamId: 'allergy', level: 'contribute' as const, name: 'Allergies' }
+  ];
+  const groups = [
+    { id: 'blood', label: 'Blood', permissionIds: ['body-blood-creatinine', 'body-blood-fsh'] },
+    { id: 'urine', label: 'Urine', permissionIds: ['body-urine-creatinine'] },
+    { id: 'empty', label: 'Nothing here', permissionIds: ['not-requested'] }
+  ];
+  const render = (g?: object | null, consent?: object): string => renderToStaticMarkup(
+    <ConsentPanel app={{ name: 'App' }} permissions={many} groups={g as never} consent={consent as never} onAccept={noop} onRefuse={noop} />
+  );
+
+  it('[CPGR1] no groups, null or an empty array: the flat list, markup unchanged', () => {
+    const flat = render();
+    expect(flat).not.toContain('<details');
+    expect(flat).not.toContain('consent-groups');
+    expect(render(null)).toBe(flat);
+    expect(render([])).toBe(flat);
+  });
+
+  it('[CPGR2] renders each group as a closed <details> with its count, in the order given', () => {
+    const html = render(groups);
+    expect(html.match(/<details/g)).toHaveLength(2);
+    expect(html).not.toContain(' open=""');
+    expect(html).toContain('Blood (2)');
+    expect(html).toContain('Urine (1)');
+    expect(html.indexOf('Blood (2)')).toBeLessThan(html.indexOf('Urine (1)'));
+  });
+
+  it('[CPGR3] drops a group with no requested permission', () => {
+    expect(render(groups)).not.toContain('Nothing here');
+  });
+
+  it('[CPGR4] lists each permission once: grouped ones inside their group, the rest after the groups', () => {
+    const html = render(groups);
+    for (const name of ['Creatinine · Blood', 'Creatinine · Urine', 'FSH · Blood', 'Allergies']) {
+      expect(html.split(name)).toHaveLength(2);
+    }
+    expect(html.indexOf('FSH · Blood')).toBeLessThan(html.indexOf('Urine (1)'));
+    expect(html.lastIndexOf('</details>')).toBeLessThan(html.indexOf('Allergies'));
+  });
+
+  it('[CPGR5] a permission named by two groups shows in the first only', () => {
+    const html = render([...groups, { id: 'again', label: 'Again', permissionIds: ['body-blood-fsh'] }]);
+    expect(html.split('FSH · Blood')).toHaveLength(2);
+    expect(html).not.toContain('Again (');
+  });
+
+  it('[CPGR6] a selectable list keeps one checkbox per permission inside the groups', () => {
+    expect(render(groups, { allowUserChoice: true }).match(/type="checkbox"/g)).toHaveLength(4);
+  });
+});
+
 describe('[CPI] permissionId', () => {
   it('[CPI1] is the streamId for a stream permission', () => {
     expect(permissionId({ streamId: 'diary', level: 'read' })).toBe('diary');

@@ -32,7 +32,7 @@ export type {
 export { EntryList } from './components/EntryList';
 export { ConsentPanel } from './components/ConsentPanel';
 export { DEFAULT_CONSENT_LABELS, CONSENT_TEXTS, consentLabels } from './components/consentLabels';
-export type { ConsentPanelProps, ConsentPanelLabels, ConsentPermission, ConsentPermissionLevel } from './components/ConsentPanel';
+export type { ConsentPanelProps, ConsentPanelLabels, ConsentPermission, ConsentPermissionGroup, ConsentPermissionLevel } from './components/ConsentPanel';
 export { ReminderEditor } from './components/ReminderEditor';
 export type { ReminderEditorConfig } from './components/ReminderEditor';
 export { DatasetSearch } from './components/fields/DatasetSearch';
