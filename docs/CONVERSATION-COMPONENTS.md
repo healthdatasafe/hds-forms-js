@@ -38,6 +38,7 @@ the item's kind and code, never on an app code.
 | 0.88.0 | ≥ 2.122.0 (`stampsShown`) | ≥ 4.78.0 (a box's stamp, `stamp-differs`), and hds-feminine-cycle-ui ≥ 0.23.0 |
 | 0.89.0 | ≥ 2.123.0 (a yellow stamp confirmable) | ≥ 4.79.0 (a yellow stamp as any other, per relationship) |
 | 0.90.0 | as 0.89.0 | as 0.89.0 (`DatasetSearch` sends `lang` as a ranking hint) |
+| 0.91.0 | as 0.89.0 | as 0.89.0 (`ConsentPanel` `groups`; no conversation change) |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it

@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-09
+
+Needs hds-lib ≥ **2.123.0**, as 0.90.0. **For partners:** nothing to change; `groups` is optional.
+
+### Added (B-2026-12-09-12: a long consent list in groups)
+
+- **`ConsentPanel` takes optional `groups`** (`{ id, label, permissionIds }[]`, type `ConsentPermissionGroup`): the
+  permission list renders as collapsible `<details>` (closed), each titled with its count ("Blood (62)"), in the order
+  given. A permission in no group is listed first, before the groups, so a wide grant (an app's own root stream) is never
+  folded away; one named by two groups shows in the first; a group with no requested permission is dropped. Each
+  summary has an accessible name with its count (new labels `groupSummary` "{group}, {count} permissions" and
+  `groupSummaryOne`, five languages) and a focus-visible ring. Without `groups` (or with an empty array) the markup is
+  exactly 0.90.0's, so the account app's consent screen is unchanged. Tests `[CPGR1]` to `[CPGR7]`.
+
 ## [0.90.0] - 2026-12-09
 
 Needs hds-lib ≥ **2.123.0**, as 0.89.0. **For partners:** nothing to change.

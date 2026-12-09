@@ -279,6 +279,12 @@ Permissions follow Pryv's shape (`streamId`, `level`, optional `name` / `default
 `'*'` renders as `labels.streamAll`. Every label has an English default (`DEFAULT_CONSENT_LABELS`);
 `{app}` and `{seconds}` placeholders are substituted. Set `eyebrow` or `footnote` to `''` to hide them.
 
+A long list can be shown as collapsible groups: `groups={[{ id: 'blood', label: 'Blood', permissionIds: [...] }]}`
+renders each group as a closed `<details>` titled with its count ("Blood (62)"), in the order given; ids are
+`permissionId(p)` (the `streamId`), a permission in no group is listed first, before the groups, and a group with no
+requested permission is dropped. Each summary's accessible name is `labels.groupSummary` ("{group}, {count} permissions"). The consumer computes the groups (from the data model, say). Without `groups` the list is flat,
+as before.
+
 ### `<EntryList>`
 
 Displays a compact table of recurring entries. Used internally by `HDSFormSection` but also exported for custom layouts.

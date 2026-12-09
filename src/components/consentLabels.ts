@@ -19,7 +19,9 @@ export const CONSENT_TEXTS: Texts = {
   accept: { en: 'Allow', fr: 'Autoriser', es: 'Permitir', it: 'Consenti', 'pt-BR': 'Permitir' },
   refuse: { en: 'Refuse', fr: 'Refuser', es: 'Rechazar', it: 'Rifiuta', 'pt-BR': 'Recusar' },
   accepting: { en: 'Allowing…', fr: 'Autorisation…', es: 'Permitiendo…', it: 'Autorizzazione…', 'pt-BR': 'Permitindo…' },
-  refusing: { en: 'Refusing…', fr: 'Refus…', es: 'Rechazando…', it: 'Rifiuto…', 'pt-BR': 'Recusando…' }
+  refusing: { en: 'Refusing…', fr: 'Refus…', es: 'Rechazando…', it: 'Rifiuto…', 'pt-BR': 'Recusando…' },
+  groupSummary: { en: '{group}, {count} permissions', fr: '{group}, {count} autorisations', es: '{group}, {count} permisos', it: '{group}, {count} autorizzazioni', 'pt-BR': '{group}, {count} permissões' },
+  groupSummaryOne: { en: '{group}, 1 permission', fr: '{group}, 1 autorisation', es: '{group}, 1 permiso', it: '{group}, 1 autorizzazione', 'pt-BR': '{group}, 1 permissão' }
 };
 
 /** The ConsentPanel labels in the current language (hds-lib's preferred locales). */
