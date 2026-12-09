@@ -242,13 +242,25 @@ describe('[CPGR] permission groups', () => {
     expect(render(groups)).not.toContain('Nothing here');
   });
 
-  it('[CPGR4] lists each permission once: grouped ones inside their group, the rest after the groups', () => {
+  it('[CPGR4] lists each permission once: the ungrouped ones first, the grouped ones inside their group', () => {
     const html = render(groups);
     for (const name of ['Creatinine · Blood', 'Creatinine · Urine', 'FSH · Blood', 'Allergies']) {
       expect(html.split(name)).toHaveLength(2);
     }
     expect(html.indexOf('FSH · Blood')).toBeLessThan(html.indexOf('Urine (1)'));
-    expect(html.lastIndexOf('</details>')).toBeLessThan(html.indexOf('Allergies'));
+    // a wide grant left out of the groups is never folded away below them
+    expect(html.indexOf('Allergies')).toBeLessThan(html.indexOf('<details'));
+  });
+
+  it('[CPGR7] each summary has an accessible name with its count, and a focus-visible ring', () => {
+    const html = render(groups);
+    expect(html).toContain('aria-label="Blood, 2 permissions"');
+    expect(html).toContain('aria-label="Urine, 1 permission"');
+    expect(html).toContain('focus-visible:ring-2');
+    const fr = renderToStaticMarkup(
+      <ConsentPanel app={{ name: 'App' }} permissions={many} groups={groups} labels={{ groupSummary: '{group}, {count} autorisations' }} onAccept={noop} onRefuse={noop} />
+    );
+    expect(fr).toContain('aria-label="Blood, 2 autorisations"');
   });
 
   it('[CPGR5] a permission named by two groups shows in the first only', () => {

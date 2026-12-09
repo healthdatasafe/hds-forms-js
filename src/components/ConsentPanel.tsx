@@ -52,6 +52,10 @@ export interface ConsentPanelLabels {
   /** Button labels while `busy`. */
   accepting: string;
   refusing: string;
+  /** Accessible name of a group's summary (`groups`); `{group}` and `{count}` are replaced. */
+  groupSummary: string;
+  /** Same, for a group of one; `{group}` is replaced. */
+  groupSummaryOne: string;
 }
 
 /**
@@ -118,7 +122,8 @@ export interface ConsentPanelProps {
   consent?: ConsentAnnotations | null;
   /**
    * Shows a long list as collapsible groups (`<details>`, closed), in the order given, each with its count. A
-   * permission in no group is listed after the groups, as usual; one named by several groups shows in the first.
+   * permission in no group is listed first, before the groups, so a wide grant (an app's own root stream) is never
+   * folded away; one named by several groups shows in the first.
    * Absent or empty: the flat list, exactly as before.
    */
   groups?: ConsentPermissionGroup[] | null;
@@ -217,9 +222,17 @@ export function ConsentPanel ({
             )
           : (
             <div className='mt-3 space-y-2' data-testid='consent-groups'>
+              {sections.rest.length > 0 && (
+                <ul className='space-y-2'>
+                  {sections.rest.map(({ p, i }) => row(p, i))}
+                </ul>
+              )}
               {sections.groups.map((g) => (
                 <details key={g.id} className='group rounded-lg border border-gray-200 dark:border-gray-700'>
-                  <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-semibold [&::-webkit-details-marker]:hidden'>
+                  <summary
+                    aria-label={g.items.length === 1 ? fill(lb.groupSummaryOne, { group: g.label }) : fill(lb.groupSummary, { group: g.label, count: g.items.length })}
+                    className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 [&::-webkit-details-marker]:hidden'
+                  >
                     <span>{g.label} ({g.items.length})</span>
                     <svg xmlns='http://www.w3.org/2000/svg' width={16} height={16} viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth={2} strokeLinecap='round' strokeLinejoin='round' aria-hidden className='shrink-0 text-gray-500 transition-transform group-open:rotate-180'>
                       <path d='m6 9 6 6 6-6' />
@@ -230,11 +243,6 @@ export function ConsentPanel ({
                   </ul>
                 </details>
               ))}
-              {sections.rest.length > 0 && (
-                <ul className='space-y-2'>
-                  {sections.rest.map(({ p, i }) => row(p, i))}
-                </ul>
-              )}
             </div>
             )}
 
