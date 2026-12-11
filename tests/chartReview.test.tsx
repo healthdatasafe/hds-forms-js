@@ -12,7 +12,8 @@ import type { Root } from 'react-dom/client';
  */
 const ITEMS: Record<string, any> = {
   'body-vulva-mucus-inspect': { key: 'body-vulva-mucus-inspect', data: { type: 'convertible', label: { en: 'Cervical fluid' }, streamId: 'body-vulva-mucus-inspect' } },
-  'body-vulva-bleeding': { key: 'body-vulva-bleeding', data: { type: 'number', label: { en: 'Bleeding' }, streamId: 'body-vulva-bleeding', eventType: 'ratio/proportion' } }
+  'body-vulva-bleeding': { key: 'body-vulva-bleeding', data: { type: 'number', label: { en: 'Bleeding' }, streamId: 'body-vulva-bleeding', eventType: 'ratio/proportion' } },
+  'fertility-sexual-activity': { key: 'fertility-sexual-activity', data: { type: 'select', label: { en: 'Sexual activity' }, streamId: 'fertility-sexual-activity', eventType: 'reproductive-sexuality/detailed', options: [{ value: 'unspecified', label: { en: 'Intercourse, protection not stated' } }] } }
 };
 
 vi.mock('hds-lib', async (importOriginal) => {
@@ -976,5 +977,143 @@ describe('[HOST] boxAt (0.76.0, D80): the box at a point of the host\'s picture'
     const made = { rows: [], days: new Map([['r', new Map([[1, ref([0, 0, 50, 50])], [2, ref([10, 10, 5, 5])], [3, ref()]])]]) } as any;
     expect(conv.boxAt(made, { page: 1, x: 12, y: 12 })).toEqual({ cycleId: 'r', day: 2 });
     expect(conv.boxAt(made, { page: 1, x: 40, y: 40 })).toEqual({ cycleId: 'r', day: 1 });
+  });
+});
+
+describe('[CHART-I] the box\'s I, intercourse (0.92.0, data-model 4.86.0, plan 128 D118)', () => {
+  const SEX = 'fertility-sexual-activity';
+  const SEX_TYPE = 'reproductive-sexuality/detailed';
+  const sex = (id: string, row: number, column: number, opts: { dated?: boolean } = {}) => value(id, row, column, {
+    itemKey: SEX, type: SEX_TYPE, content: 'unspecified', ...(opts.dated === false ? {} : { time: timeOf(column) })
+  }, { printedValue: 'I', status: 'check' });
+  const herSex = (id: string, day: number) => ({ id, streamIds: [SEX], type: SEX_TYPE, content: 'condom', time: timeOf(day) });
+  const herCode = (id: string, day: number, code: string) => ({ id, streamIds: ['body-vulva-mucus-inspect'], type: MUCUS, content: mucusContent(code), time: timeOf(day) });
+  const dayOf = (e: any) => new Date(e.time * 1000).toISOString().slice(0, 10);
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  const dated = () => { const q = rowQ(1); return [q, dayAnswer(q, '2026-01-05')]; };
+  const review = (a: any, items: any[], recorded: any[] = [], extra: Record<string, any> = {}) => (
+    <conv.ChartReview conversation={of(items)} actions={a} recorded={recorded} dayOf={dayOf} today='2026-02-01' sourceOf={sourceOf} lang='en' {...extra} />
+  );
+  const iPart = () => detail()!.querySelector('[data-chart-intercourse]');
+
+  it('[CHI1] chartDraftOf: the I is one more candidate of its box, a record on its stream; undated before the row\'s day', () => {
+    expect(conv.INTERCOURSE_ITEM_KEY).toBe(SEX);
+    const d = conv.chartDraftOf(of([...dated(), mucus('m1', 1, 1, '4'), sex('i1', 1, 1)]));
+    expect(d.rows[0].days[0].ref).toMatchObject({ candidateIds: ['m1', 'i1'], stampIds: [], askIds: [] });
+    expect(d.rows[0].days[0].events[1]).toEqual({ id: 'i1', streamIds: [SEX], type: SEX_TYPE, content: 'unspecified', time: timeOf(1) });
+    const early = conv.chartDraftOf(of([rowQ(1), mucus('m1', 1, 1, '4', { dated: false }), sex('i1', 1, 1, { dated: false })]));
+    expect(early.rows[0].startDate).toBeUndefined();
+    expect(early.rows[0].days[0].ref.candidateIds).toEqual(['m1', 'i1']);
+  });
+
+  it('[CHI2] a day with nothing recorded: the I drawn; Confirm, Change and the row\'s confirm cover it; "Remove the I" skips it alone', async () => {
+    const items = [...dated(), mucus('m1', 1, 1, '4'), sex('i1', 1, 1), mucus('m2', 1, 2, '2'), sex('i2', 1, 2)];
+    const a = actions();
+    await render(review(a, items));
+    expect(container.querySelector('td .hdsfc-intercourse')).not.toBeNull();
+    await click(dayButton(0, 1));
+    expect(iPart()).toBeNull();
+    expect(buttons(detail()!).filter((b) => b.textContent === 'Change').map((b) => b.getAttribute('aria-label'))).toEqual(['Change Row 1, box 1: 4', 'Change Row 1, box 1: I']);
+    await click(button('Confirm', detail()!));
+    expect(a.confirm).toHaveBeenCalledWith(['m1', 'i1'], expect.any(Number));
+
+    const b = actions();
+    await render(review(b, items));
+    await click(dayButton(0, 1));
+    await click(button('Remove the I', detail()!));
+    expect(b.dismiss).toHaveBeenCalledWith(['i1'], 'skip', expect.any(Number));
+
+    const c = actions();
+    await render(review(c, items));
+    await click(dayButton(0, 1));
+    await click(button('Not on my chart', detail()!));
+    expect(c.dismiss).toHaveBeenCalledWith(['m1', 'i1'], 'skip', expect.any(Number));
+
+    const r = actions();
+    await render(review(r, items));
+    await click(container.querySelector('[data-chart-row-confirm]'));
+    await click(button('Confirm the 2 days of Row 1'));
+    expect(r.confirm).toHaveBeenCalledWith(['m1', 'i1', 'm2', 'i2'], expect.any(Number));
+  });
+
+  it('[CHI3] the same as hers: "Already in my record" covers the codes only; the I has its own Confirm, Change, Remove', async () => {
+    const items = [...dated(), mucus('m1', 1, 1, '4'), sex('i1', 1, 1)];
+    const recorded = [herCode('r1', 1, '4')];
+    const a = actions();
+    await render(review(a, items, recorded));
+    expect(container.querySelector('td[data-relation="same"]')).not.toBeNull();
+    await click(dayButton(0, 1));
+    expect(button('Confirm', detail()!)).toBeNull();
+    expect(iPart()!.textContent).toContain('The chart shows an I (intercourse) in this box.');
+    expect(buttons(iPart()!).find((b) => b.textContent === 'Change')!.getAttribute('aria-label')).toBe('Change Row 1, box 1: I');
+    await click(button('Already in my record', detail()!));
+    expect(a.dismiss).toHaveBeenCalledWith(['m1'], 'duplicate', expect.any(Number));
+
+    const b = actions();
+    await render(review(b, items, recorded));
+    await click(dayButton(0, 1));
+    await click(button('Confirm the I', detail()!));
+    expect(b.confirm).toHaveBeenCalledWith(['i1'], expect.any(Number));
+
+    const c = actions();
+    await render(review(c, items, recorded));
+    await click(dayButton(0, 1));
+    await click(button('Remove the I', detail()!));
+    expect(c.dismiss).toHaveBeenCalledWith(['i1'], 'skip', expect.any(Number));
+
+    // the codes answered, the I still open: the day is still one to check
+    const later = [...items, answer(items[2], 'duplicate', { candidateIds: ['m1'] })];
+    await render(review(actions(), later, recorded));
+    await click(dayButton(0, 1));
+    expect(button('Already in my record', detail()!)).toBeNull();
+    expect(button('Confirm the I', detail()!)).not.toBeNull();
+  });
+
+  it('[CHI4] recorded otherwise, her I with it: Keep mine and Replace leave the I out, Replace removes only hers that are not an I; the I is already in her record', async () => {
+    const items = [...dated(), mucus('m1', 1, 1, '4'), sex('i1', 1, 1)];
+    const recorded = [herCode('r1', 1, '8C'), herSex('s1', 1)];
+    const a = actions();
+    await render(review(a, items, recorded));
+    await click(dayButton(0, 1));
+    expect(detail()!.textContent).toContain('You recorded this day otherwise.');
+    expect(button('Confirm the I', detail()!)).toBeNull();
+    await click(button('Already in my record', iPart()!));
+    expect(a.dismiss).toHaveBeenCalledWith(['i1'], 'duplicate', expect.any(Number));
+
+    const b = actions();
+    await render(review(b, items, recorded));
+    await click(dayButton(0, 1));
+    await click(button('Keep mine'));
+    expect(b.dismiss).toHaveBeenCalledWith(['m1'], 'duplicate', expect.any(Number));
+
+    const c = actions();
+    const onReplace = vi.fn(async (..._a: any[]) => true);
+    await render(review(c, items, recorded, { onReplace }));
+    await click(dayButton(0, 1));
+    await click(button('Replace with the chart’s'));
+    expect(iPart()).toBeNull();
+    await click(button('Yes, remove mine'));
+    expect(c.confirm).toHaveBeenCalledWith(['m1'], expect.any(Number));
+    expect(onReplace).toHaveBeenCalledWith({ candidateIds: ['m1'], recordedEvents: [recorded[0]] });
+  });
+
+  it('[CHI5] a day she recorded only an I on: answered as a day with nothing recorded, the I already in her record; not in the row\'s confirm', async () => {
+    const items = [...dated(), mucus('m1', 1, 1, '4'), sex('i1', 1, 1)];
+    const recorded = [herSex('s1', 1)];
+    const a = actions();
+    await render(review(a, items, recorded));
+    expect(container.querySelector('td[data-relation]')).toBeNull();
+    expect(container.querySelector('[data-chart-row-confirm]')).toBeNull();
+    await click(dayButton(0, 1));
+    expect(button('Remove the I', detail()!)).toBeNull();
+    expect(buttons(detail()!).filter((b) => b.textContent === 'Change')).toHaveLength(1);
+    await click(button('Confirm', detail()!));
+    expect(a.confirm).toHaveBeenCalledWith(['m1'], expect.any(Number));
+
+    const b = actions();
+    await render(review(b, items, recorded));
+    await click(dayButton(0, 1));
+    await click(button('Already in my record', iPart()!));
+    expect(b.dismiss).toHaveBeenCalledWith(['i1'], 'duplicate', expect.any(Number));
   });
 });

@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-11
+
+Needs hds-feminine-cycle-ui ≥ **0.25.0** (peer range raised: the chart draws the I, `ChartDay.intercourse`,
+`newIntercourse`) and hds-lib ≥ 2.123.0 as before. A box's I is proposed only with data-model ≥ 4.86.0, and only in a
+relationship where the Reader turned it on (`reader.chart.intercourse`): that switch waits for the apps that render it.
+
+**For partners:** nothing to change in your code. A box's I comes as one more proposed value of its box, confirmed,
+corrected or skipped through the same `actions` as any value.
+
+### Added (plan 128 D118, data-model 4.86.0: the Creighton I, intercourse)
+
+- **`ChartReview`: a box's I** (`fertility-sexual-activity`, content `unspecified`, one more part of its box):
+  - drawn on the chart after the codes (hds-feminine-cycle-ui 0.25.0), hers too;
+  - on a day with nothing recorded, the day's Confirm, Change and Not on my chart, and the row's confirm at once, cover it;
+    "Remove the I" skips the I alone;
+  - on a day she recorded (same, recorded otherwise), it stays out of Keep mine, Already in my record and Replace, and has
+    its own line: "The chart shows an I (intercourse) in this box.", Confirm the I, Change, Remove the I;
+  - when her record of that day holds an I, its answer is Already in my record (`duplicate`); a day whose record is an I
+    alone is answered as a day with nothing recorded (no "recorded otherwise");
+  - Replace removes only her records of the day that are not an I.
+- `INTERCOURSE_ITEM_KEY`, `isIntercourseValue(content)` (`hds-forms-js/conversation`). `chartDraftOf` already put the I in
+  the box's `candidateIds`; now tested.
+- New texts `chart.intercourseRead`, `chart.intercourseConfirm`, `chart.removeIntercourse` (five languages). Tests `[CHI1]` to
+  `[CHI5]`.
+- Dev pin hds-feminine-cycle-ui 0.25.0 (was 0.23.0).
+
 ## [0.91.0] - 2026-12-09
 
 Needs hds-lib ≥ **2.123.0**, as 0.90.0. **For partners:** nothing to change; `groups` is optional.
