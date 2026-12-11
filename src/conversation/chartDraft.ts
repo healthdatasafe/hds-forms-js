@@ -6,6 +6,19 @@ import { anchorOn, undatedTwinsOf } from './rowBlock';
 import { localToday } from './rowDaySuggestion';
 import { isStampValue } from './stamps';
 
+/**
+ * 0.92.0 (data-model 4.86.0, plan 128 D118): the Creighton "I" (intercourse) a contact proposes, one more part of its box
+ * (`fertility-sexual-activity`, content `unspecified`, status `check`), in `candidateIds` with the box's other parts. On a day
+ * she has nothing recorded on, the day's answers cover it; on a day she recorded, or one whose record holds an I, it is
+ * answered on its own (never Keep mine, Already in my record or Replace of the codes).
+ */
+export const INTERCOURSE_ITEM_KEY = 'fertility-sexual-activity';
+
+/** A proposed value (its content) that proposes a box's I */
+export function isIntercourseValue (content: Record<string, any> | null | undefined): boolean {
+  return content?.proposal?.itemKey === INTERCOURSE_ITEM_KEY;
+}
+
 /** Where a box or a row is on the document (a proposed value's `anchor`, a question's `context.anchor`) */
 export interface ChartAnchor {
   attachmentId?: string;

@@ -478,6 +478,10 @@ export const CONVERSATION_TEXTS = {
   'chart.previous': { en: 'Previous', fr: 'Précédent', es: 'Anterior', it: 'Precedente', 'pt-BR': 'Anterior' },
   'chart.next': { en: 'Next', fr: 'Suivant', es: 'Siguiente', it: 'Successivo', 'pt-BR': 'Próximo' },
   'chart.nothingLeft': { en: 'Nothing is left to answer on this day.', fr: 'Il ne reste rien à répondre pour ce jour.', es: 'No queda nada por responder en este día.', it: 'Per questo giorno non resta nulla a cui rispondere.', 'pt-BR': 'Não resta nada a responder neste dia.' },
+  // 0.92.0 (data-model 4.86.0, D118): the box's I (intercourse)
+  'chart.intercourseRead': { en: 'The chart shows an I (intercourse) in this box.', fr: 'Le tableau montre un I (rapport sexuel) dans cette case.', es: 'La gráfica muestra una I (relación sexual) en esta casilla.', it: 'La tabella mostra una I (rapporto sessuale) in questa casella.', 'pt-BR': 'O gráfico mostra um I (relação sexual) nesta casa.' },
+  'chart.intercourseConfirm': { en: 'Confirm the I', fr: 'Confirmer le I', es: 'Confirmar la I', it: 'Conferma la I', 'pt-BR': 'Confirmar o I' },
+  'chart.removeIntercourse': { en: 'Remove the I', fr: 'Retirer le I', es: 'Quitar la I', it: 'Togli la I', 'pt-BR': 'Remover o I' },
   // 0.77.0 (data-model 4.66.0): a row read before its day, by its state
   'chart.rowAsked': { en: '{row}: day not given yet.', fr: '{row} : jour pas encore indiqué.', es: '{row}: día aún no indicado.', it: '{row}: giorno non ancora indicato.', 'pt-BR': '{row}: dia ainda não informado.' },
   'chart.rowChecking': { en: '{row}: {name} is placing the days.', fr: '{row} : {name} place les jours.', es: '{row}: {name} está colocando los días.', it: '{row}: {name} sta collocando i giorni.', 'pt-BR': '{row}: {name} está posicionando os dias.' },

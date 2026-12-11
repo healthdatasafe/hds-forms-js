@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { buildCycleChart, canChart, CycleChart, daysToCheck, nextToCheck, registry } from 'hds-feminine-cycle-ui';
+import { buildCycleChart, canChart, CycleChart, daysToCheck, INTERCOURSE_ITEM, nextToCheck, registry } from 'hds-feminine-cycle-ui';
 import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-feminine-cycle-ui';
 import { cmcConversation } from 'hds-lib';
 import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import { AskCard } from './AskCard';
 import type { PdfJsLike } from './pdfjs';
-import { chartDraftOf, type ChartAnchor, type ChartDayRef, type ChartDraftEvent, type ChartRowRef, type ChartSelection } from './chartDraft';
+import { chartDraftOf, isIntercourseValue, type ChartAnchor, type ChartDayRef, type ChartDraftEvent, type ChartRowRef, type ChartSelection } from './chartDraft';
 import { blockText, confirmsValues, isHandOver, isManaged, type ConversationActions, type ConversationOutcome } from './conversationRun';
 import { ManagedLine } from './ManagedLine';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
@@ -805,6 +805,14 @@ function DayDetail ({
   const ids = [...open, ...notReadIds];
   const at = shownAt(ids);
 
+  // 0.92.0 (data-model 4.86.0, D118): the box's I (intercourse). On a day she recorded (same, differs), or whose record holds
+  // an I, it is answered on its own; on a day with nothing recorded, the day's answers cover it, and "Remove the I" skips it
+  const openI = open.filter((id) => isIntercourseValue(pvs.get(id)?.item.content));
+  const herI = day.intercourse === true;
+  const iApart = day.relation != null || herI;
+  const covered = iApart ? open.filter((id) => !openI.includes(id)) : open;
+  const notOnChart = [...covered, ...notReadIds];
+
   let answers: ReactNode = null;
   if (actions != null && open.length > 0 && correcting != null && open.includes(correcting)) {
     const pv = pvs.get(correcting)!;
@@ -816,7 +824,7 @@ function DayDetail ({
         onCancel={() => setCorrecting(null)}
       />
     );
-  } else if (actions != null && open.length > 0 && day.relation === 'differs') {
+  } else if (actions != null && covered.length > 0 && day.relation === 'differs') {
     answers = replacing === replaceKey && onReplace != null
       ? (
         <div className='space-y-2' data-chart-replace-ask=''>
@@ -825,9 +833,11 @@ function DayDetail ({
             <button
               type='button' className={btn.primary} disabled={!can}
               onClick={() => {
-                act(open, () => actions.confirm(open, at), async () => {
+                act(covered, () => actions.confirm(covered, at), async () => {
                   let removed = false;
-                  try { removed = await onReplace({ candidateIds: open, recordedEvents: day.events as ChartEvent[] }); } catch { removed = false; }
+                  // 0.92.0: her I stays (the box's I is answered on its own)
+                  const hers = (day.events as ChartEvent[]).filter((e) => !(e.streamIds?.includes(INTERCOURSE_ITEM) ?? false));
+                  try { removed = await onReplace({ candidateIds: covered, recordedEvents: hers }); } catch { removed = false; }
                   return removed ? null : tx('chart.replaceKept');
                 });
               }}
@@ -840,33 +850,65 @@ function DayDetail ({
         )
       : (
         <div className='flex flex-wrap gap-2'>
-          <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{handOver != null ? tx('handOver.keepHers', { name: who }) : tx('chart.keepMine')}</button>
+          <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(covered, () => actions.dismiss(covered, 'duplicate', at)); }}>{handOver != null ? tx('handOver.keepHers', { name: who }) : tx('chart.keepMine')}</button>
           {onReplace != null && <button type='button' className={btn.outline} disabled={!can || !dated} onClick={() => setReplacing(replaceKey)}>{tx('chart.replace')}</button>}
         </div>
         );
-  } else if (actions != null && open.length > 0 && day.relation === 'same') {
+  } else if (actions != null && covered.length > 0 && day.relation === 'same') {
     answers = (
       <div className='flex flex-wrap gap-2'>
-        <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(open, () => actions.dismiss(open, 'duplicate', at)); }}>{handOver != null ? tx('handOver.alreadyHers', { name: who }) : tx('duplicate')}</button>
+        <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(covered, () => actions.dismiss(covered, 'duplicate', at)); }}>{handOver != null ? tx('handOver.alreadyHers', { name: who }) : tx('duplicate')}</button>
       </div>
     );
-  } else if (actions != null && open.length > 0) {
+  } else if (actions != null && covered.length > 0) {
     answers = (
       <div className='flex flex-wrap gap-2'>
-        <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(open, () => actions.confirm(open, at)); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('confirm')}</button>
-        {read.filter((pv) => open.includes(pv.candidateId) && pv.item.content.proposal != null).map((pv) => (
+        <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(covered, () => actions.confirm(covered, at)); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('confirm')}</button>
+        {read.filter((pv) => covered.includes(pv.candidateId) && pv.item.content.proposal != null).map((pv) => (
           <button
             key={pv.candidateId} type='button' className={btn.outline} disabled={!can || !dated}
-            aria-label={open.length > 1 ? tx('chart.changeOne', { line: lineText(pv.item.content) }) : undefined}
+            aria-label={covered.length > 1 ? tx('chart.changeOne', { line: lineText(pv.item.content) }) : undefined}
             onClick={() => setCorrecting(pv.candidateId)}
           >
             {tx('chart.change')}
           </button>
         ))}
-        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { act(ids, () => actions.dismiss(ids, 'skip', at)); }}>{handOver != null ? tx('handOver.notOnChart') : tx('chart.notOnChart')}</button>
+        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { act(notOnChart, () => actions.dismiss(notOnChart, 'skip', at)); }}>{handOver != null ? tx('handOver.notOnChart') : tx('chart.notOnChart')}</button>
+        {/* 0.92.0: the I alone set aside, the rest of the box still to answer */}
+        {openI.length > 0 && covered.length > openI.length && (
+          <button type='button' className={btn.ghost} disabled={!can} data-chart-intercourse-remove='' onClick={() => { act(openI, () => actions.dismiss(openI, 'skip', at)); }}>{tx('chart.removeIntercourse')}</button>
+        )}
       </div>
     );
   }
+
+  // 0.92.0 (D118): the box's I on a day she recorded, or whose record holds an I: its own answers
+  const intercourse = actions != null && iApart && openI.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
+    ? (
+      <div className='space-y-1' data-chart-intercourse=''>
+        <p className='text-sm'>{tx('chart.intercourseRead')}</p>
+        <div className='flex flex-wrap gap-2'>
+          {herI
+            ? (
+              <button type='button' className={btn.primary} disabled={!can} onClick={() => { act(openI, () => actions.dismiss(openI, 'duplicate', at)); }}>{handOver != null ? tx('handOver.alreadyHers', { name: who }) : tx('duplicate')}</button>
+              )
+            : (
+              <>
+                <button type='button' className={btn.primary} disabled={!can || !dated} onClick={() => { act(openI, () => actions.confirm(openI, at)); }}>{handOver != null ? tx('handOver.send', { name: who }) : tx('chart.intercourseConfirm')}</button>
+                <button
+                  type='button' className={btn.outline} disabled={!can || !dated}
+                  aria-label={tx('chart.changeOne', { line: lineText(pvs.get(openI[0])!.item.content) })}
+                  onClick={() => setCorrecting(openI[0])}
+                >
+                  {tx('chart.change')}
+                </button>
+                <button type='button' className={btn.ghost} disabled={!can} data-chart-intercourse-remove='' onClick={() => { act(openI, () => actions.dismiss(openI, 'skip', at)); }}>{tx('chart.removeIntercourse')}</button>
+              </>
+              )}
+        </div>
+      </div>
+      )
+    : null;
 
   // the part of the box not read: hers to enter, or to skip (decided 2026-11-26)
   const unread = actions != null && notReadIds.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
@@ -974,10 +1016,11 @@ function DayDetail ({
       {undated && <p className={small} data-chart-undated=''>{tx('chart.undatedValues')}</p>}
       {!dated && !undated && <p className={small}>{askRowDays ? tx('chart.undatedValues') : tx('chart.rowUndated', { row: cycle.title ?? '' })}</p>}
       {answers}
+      {intercourse}
       {stampLines}
       {unread}
       {asked}
-      {answers == null && unread == null && asked == null && openStamps.length === 0 && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
+      {answers == null && intercourse == null && unread == null && asked == null && openStamps.length === 0 && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
       {showCrop && (
