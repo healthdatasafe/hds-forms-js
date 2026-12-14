@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+Needs hds-lib ≥ **2.130.0** (peer range raised: the texts below say what that version refuses). **For partners:**
+nothing to change in your code.
+
+### Changed (B-2026-12-02-17, rows that overlap on paper)
+
+- **A row day refused says what is refused now** (hds-lib 2.130.0 `rowDayRefusal`): a chart row may run on past the next
+  row's first days, and the contact judges such an overlap from the dates written on the rows; her app refuses only a
+  row that starts on or before the first day of the row above, or on or after the first day of the row below.
+  - `row-date.refused.overlaps-row-above`: "With this day, the row would start on or before the first day of the row
+    above. Check the day." (was "…would start before the row above ends.");
+  - `row-date.refused.overlaps-row-below`: "With this day, the row would start on or after the first day of the row
+    below. Check the day." (was "…would end after the row below starts.");
+  - five languages. The pre-fill (`suggestedRowDay`) still suggests the day after the row above ends.
+- Dev pin hds-lib 2.130.0 (was 2.123.0). Tests `[C5-4]`, `[C5b-1]` adjusted, `[C5-6]` new.
+
 ## [0.92.0] - 2026-12-11
 
 Needs hds-feminine-cycle-ui ≥ **0.25.0** (peer range raised: the chart draws the I, `ChartDay.intercourse`,

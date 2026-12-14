@@ -715,9 +715,9 @@ describe('[C5] 0.77.0 (data-model 4.66.0, D84): a chart page read in one pass', 
     const ask = container.querySelector('[data-chart-row-ask]')!;
     const input = ask.querySelector<HTMLInputElement>('input')!;
     expect(input.value).toBe('2026-01-07');
-    await setInput(input, '2026-01-06');
+    await setInput(input, '2026-01-05');
     await click(button('Save', ask));
-    expect(ask.querySelector('[data-row-day-refused]')!.textContent).toBe('With this day, the row would start before the row above ends. Check the day.');
+    expect(ask.querySelector('[data-row-day-refused]')!.textContent).toBe('With this day, the row would start on or before the first day of the row above. Check the day.');
     await setInput(input, '2026-11-30');
     await click(button('Save', ask));
     expect(ask.querySelector('[data-row-day-refused="after-today"]')).not.toBeNull();
@@ -750,6 +750,20 @@ describe('[C5] 0.77.0 (data-model 4.66.0, D84): a chart page read in one pass', 
     await render(<conv.QuestionCard question={qv(back, q2)} contactName='HDS Reader' onAnswer={vi.fn()} conversation={back} suggestedDay='2026-01-07' />);
     expect(container.querySelector('[data-row-day-not-kept]')!.textContent).toContain('January 7, 2026 was not kept');
     expect(container.querySelector<HTMLInputElement>('input[type="date"]')!.value).toBe('');
+  });
+
+  it('[C5-6] 0.93.0 (hds-lib 2.130.0): a row starting while the row above still runs is not refused, the contact judges it', async () => {
+    const [q1, q2] = [rowQ(1), rowQ(2)];
+    // row 1 dated 5 to 6 January; row 2 from 6 January overlaps its last day (B-2026-12-02-17)
+    const c = of([q1, mucus('d1', 1, 1, '4'), mucus('d2', 1, 2, '4'), dayAnswer(q1, '2026-01-05'), q2, undated('u2', 2, 1)]);
+    const onAnswer = vi.fn();
+    const qv = (cv: any, q: any) => cv.questions.find((x: any) => x.item.id === q.id);
+    await render(<conv.QuestionCard question={qv(c, q2)} contactName='HDS Reader' onAnswer={onAnswer} conversation={c} suggestedDay={conv.suggestedRowDay(c, qv(c, q2), '2026-11-30')} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="date"]')!;
+    await setInput(input, '2026-01-06');
+    await click(button('Save'));
+    expect(container.querySelector('[data-row-day-refused]')).toBeNull();
+    expect(onAnswer).toHaveBeenCalledWith({ action: 'confirm', time: Date.parse('2026-01-06T12:00:00Z') / 1000, timePrecision: 'day' });
   });
 });
 
@@ -798,7 +812,7 @@ describe('[C5b] 0.78.0: her day of an answered row changed in the row, while not
     expect(input.value).toBe('2026-01-07');
     expect(button('Save', f)!.disabled).toBe(true);
     expect(button('Skip', f)).toBeNull();
-    await setInput(input, '2026-01-06');
+    await setInput(input, '2026-01-05');
     await click(button('Save', f));
     expect(f.querySelector('[data-row-day-refused]')!.getAttribute('data-row-day-refused')).toBe('overlaps-row-above');
     expect(a.answer).not.toHaveBeenCalled();
@@ -811,9 +825,9 @@ describe('[C5b] 0.78.0: her day of an answered row changed in the row, while not
     await click(changeOf(r1));
     expect(form()!.querySelector<HTMLInputElement>('input')!.value).toBe('2026-01-05');
     expect(button('Confirm Row 1 at once (2 days)')).toBeNull();
-    await setInput(form()!.querySelector<HTMLInputElement>('input')!, '2026-01-06');
+    await setInput(form()!.querySelector<HTMLInputElement>('input')!, '2026-01-07');
     await click(button('Save', form()!));
-    expect(form()!.querySelector('[data-row-day-refused="overlaps-row-below"]')).not.toBeNull();
+    expect(form()!.querySelector('[data-row-day-refused="overlaps-row-below"]')!.textContent).toBe('With this day, the row would start on or after the first day of the row below. Check the day.');
     await click(button('Cancel', form()!));
     expect(form()).toBeNull();
     expect(button('Confirm Row 1 at once (2 days)')).not.toBeNull();

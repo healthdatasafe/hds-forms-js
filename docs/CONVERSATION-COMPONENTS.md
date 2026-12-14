@@ -127,7 +127,9 @@ From row 2 on, a `which-row-date` suggests the day after the row above ends (`su
 `suggestedRowDays` since 0.77.0: only once the row above has her kept day and its last box was read; she checks and
 saves it; 0.81.0: a day pre-filled from the date written in the box says that instead, and row 1's says the first day).
 Given `conversation` (0.77.0), `QuestionCard` refuses a row day that would not be kept before it is sent
-(hds-lib `rowDayRefusal`: after today, overlapping the row above or below) and names a day the contact handed back.
+(hds-lib `rowDayRefusal`: after today; since 0.93.0 and hds-lib 2.130.0, starting on or before the first day of the row
+above, or on or after the first day of the row below; a row running on past the next row's first days is the contact's to
+judge from the written dates) and names a day the contact handed back.
 
 **The order of steps** (`nextStep`, a pure function of the conversation: leaving and coming back shows the same step):
 `is-this-yours` (nothing is written before it, R3) → the document's date and kind when the contact proposes them (§ 4,
