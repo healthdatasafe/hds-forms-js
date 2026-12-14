@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-14
+
 Needs hds-lib ≥ **2.130.0** (peer range raised: the texts below say what that version refuses). **For partners:**
 nothing to change in your code.
 
