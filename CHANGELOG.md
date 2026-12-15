@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [0.94.0] - 2026-12-15
+
+- Dev pin hds-feminine-cycle-ui 0.26.0 (was 0.25.0): `[C27-2]`-`[C27-4]` now run; peer range unchanged (>= 0.25.0, `box` ignored by older).
 
 ### Added (B-2026-12-14-27, design Fable D64)
 
