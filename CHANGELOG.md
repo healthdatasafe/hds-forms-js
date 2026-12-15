@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.93.1] - 2026-12-15
+
+### Changed
+
+- **Number fields open the decimal keypad on a phone** (`inputMode='decimal'`; plan 157, App Store 1.0): a weight or a
+  temperature no longer opens the full keyboard. An item whose declared minimum is below zero keeps the full
+  keyboard, for the minus sign. **For partners:** nothing to change.
+
 ## [0.93.0] - 2026-12-14
 
 Needs hds-lib ≥ **2.130.0** (peer range raised: the texts below say what that version refuses). **For partners:**
