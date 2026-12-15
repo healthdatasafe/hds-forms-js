@@ -41,6 +41,7 @@ the item's kind and code, never on an app code.
 | 0.91.0 | as 0.89.0 | as 0.89.0 (`ConsentPanel` `groups`; no conversation change) |
 | 0.92.0 | as 0.89.0 | ≥ 4.86.0 for a box's I (a code as `proposal.content`), and hds-feminine-cycle-ui ≥ 0.25.0 |
 | 0.93.0 | ≥ 2.130.0 (a row day refused only when it starts on or before the row above starts, or the row below starts on or before it) | as 0.92.0 |
+| 0.93.1 | as 0.93.0 | as 0.92.0 (number fields open the decimal keypad on a phone) |
 
 The components are **presentational**: they take hds-lib `cmcConversation` views and callbacks, and do no I/O. All the
 I/O sits in **one hook**, `useDocumentConversations` (§ 5), which reads every relationship's conversation and answers it

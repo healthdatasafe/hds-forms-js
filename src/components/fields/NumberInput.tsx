@@ -71,6 +71,9 @@ export function NumberInput ({ label, description, value, onChange, required, di
         <input
           id={id}
           type='number'
+          // Phones: the decimal keypad (digits and the decimal separator), as most measures are never negative; an
+          // item whose declared minimum is below zero keeps the full keyboard, which has the minus sign
+          inputMode={displayMin != null && displayMin < 0 ? undefined : 'decimal'}
           aria-describedby={description ? descriptionId : undefined}
           value={text}
           onFocus={() => { focused.current = true; }}
