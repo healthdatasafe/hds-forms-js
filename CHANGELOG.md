@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added (B-2026-12-14-27, design Fable D64)
+
+- **Each chart row says where it is on the paper**: `chartDraftOf` gives each row a `box`
+  (`ChartDraftRowBox`: `{ eventId, attachmentId, page, row }`, the conversation's document, the row's attachment, page
+  and `grid.row`) when its attachment and page are known. With hds-feminine-cycle-ui ≥ 0.26.0 (`ChartDraftRow.box`), a
+  day two overlapping rows share no longer shows the second row's box as "recorded otherwise": what she saved from the
+  other row's box is drawn under the cell ("↕"), and the day is this row's own draft to check. Older hds-feminine-cycle-ui
+  ignores `box` (the day is compared as before).
+- `ChartReview`: the path that drops a day's `relation` when every record of it was written from this chart (which, on a
+  shared day, drew only the other row's value and hid this row's draft) is no longer taken on such a day; verified by
+  tests. `recorded` must keep each event's `clientData` (`hdsSourceAnchor`, `hdsSourceGrid`).
+- Tests `[C27-1]` to `[C27-4]` (`chartReview.test.tsx`); `[C27-2]`-`[C27-4]` run once the installed
+  hds-feminine-cycle-ui reads `box` (skipped with 0.25.0). **For partners:** nothing to change.
+
 ## [0.93.1] - 2026-12-15
 
 ### Changed

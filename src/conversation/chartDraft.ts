@@ -92,9 +92,24 @@ export interface ChartDraftOptions {
   firstDay?: string | null;
 }
 
+/**
+ * Where a row is on the paper chart (B-2026-12-14-27): the conversation's document (`about`), the row's attachment and
+ * page, its number (`grid.row`). hds-feminine-cycle-ui ≥ 0.26.0 `ChartDraftRow.box`: a day two rows share shows the other
+ * row's saved box beside it, never as "recorded otherwise".
+ */
+export interface ChartDraftRowBox {
+  eventId: string;
+  attachmentId: string;
+  page: number;
+  row: number;
+}
+
 export interface ConversationChartDraft {
-  /** The rows of the grid in document order (page, then row); `id` is `gridRowKey`, `ref` a `ChartRowRef` */
-  rows: Array<ChartDraftRow<ChartDraftEvent>>;
+  /**
+   * The rows of the grid in document order (page, then row); `id` is `gridRowKey`, `ref` a `ChartRowRef`, `box` its place
+   * on the paper when its document, attachment and page are known
+   */
+  rows: Array<ChartDraftRow<ChartDraftEvent> & { box?: ChartDraftRowBox }>;
   /** Each row's days by their box number (`grid.column`) */
   days: Map<string, Map<number, ChartDayRef>>;
 }
@@ -259,7 +274,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
 
   const questions = conv.questions.filter((q) => q.code === cmcConversation.QUESTION_CODES.WHICH_ROW_DATE);
   const sorted = [...rows.values()].sort((a, b) => a.order - b.order || (a.page ?? 0) - (b.page ?? 0) || a.row - b.row);
-  const out: Array<ChartDraftRow<ChartDraftEvent>> = sorted.map((row) => {
+  const out: ConversationChartDraft['rows'] = sorted.map((row) => {
     const q = questions.find((x) => gridRowKey(x.item.content) === row.key) ?? null;
     const g = gridRows.get(row.key) ?? null;
     // her day counts only while the contact kept it (`checking`, `dated`): never a day handed back
@@ -286,7 +301,11 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       return { day, events: box.events, state, ref: box.ref };
     });
     const lastDraft = draftDays.length > 0 ? draftDays[draftDays.length - 1].day : 0;
-    return { id: row.key, ...(startDate != null ? { startDate } : {}), ...(row.last > lastDraft ? { length: row.last } : {}), ref, days: draftDays };
+    // B-2026-12-14-27: where the row is on the paper, as her saved values name it (`hdsSourceAnchor`, `hdsSourceGrid`)
+    const box: ChartDraftRowBox | null = typeof conv.about === 'string' && conv.about !== '' && row.attachmentId != null && row.page != null
+      ? { eventId: conv.about, attachmentId: row.attachmentId, page: row.page, row: row.row }
+      : null;
+    return { id: row.key, ...(startDate != null ? { startDate } : {}), ...(row.last > lastDraft ? { length: row.last } : {}), ref, ...(box != null ? { box } : {}), days: draftDays };
   });
   return { rows: out, days };
 }

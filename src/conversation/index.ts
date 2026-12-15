@@ -52,7 +52,7 @@ export type { AnchorBox, View, Size } from './anchorFrame';
 export { loadPdfJs, DEFAULT_PDF_OPTIONS } from './pdfjs';
 export type { PdfJsLike, PdfDocumentLike, PdfPageLike } from './pdfjs';
 export { askBoxDay, boxAt, chartDraftOf, INTERCOURSE_ITEM_KEY, isIntercourseValue } from './chartDraft';
-export type { ChartAnchor, ChartDayRef, ChartRowRef, ChartDraftEvent, ChartDraftOptions, ChartSelection, ConversationChartDraft } from './chartDraft';
+export type { ChartAnchor, ChartDayRef, ChartRowRef, ChartDraftRowBox, ChartDraftEvent,ChartDraftOptions, ChartSelection, ConversationChartDraft } from './chartDraft';
 export { ChartReview } from './ChartReview';
 export { AskCard } from './AskCard';
 export { isStampValue, stampOf, stampLabel, stampIdsOf, STAMP_ITEM_KEY } from './stamps';
