@@ -35,6 +35,7 @@ vi.mock('../src/components/HDSFormField', () => ({
 
 const { cmcConversation } = await import('hds-lib');
 const conv = await import('../src/conversation/index');
+const cycleUi = await import('hds-feminine-cycle-ui');
 
 const DOC = 'chartdoc0001';
 const REC = 'conv-aaaaaaaaaaaa';
@@ -1129,5 +1130,81 @@ describe('[CHART-I] the box\'s I, intercourse (0.92.0, data-model 4.86.0, plan 1
     await click(dayButton(0, 1));
     await click(button('Already in my record', iPart()!));
     expect(b.dismiss).toHaveBeenCalledWith(['i1'], 'duplicate', expect.any(Number));
+  });
+});
+
+describe('[CHART-27] B-2026-12-14-27 (design Fable D64): a day two rows of the paper chart share, each with its own box', () => {
+  // row 1 from 5 January, boxes 1-6; row 2 from 9 January, boxes 1-2: 10 January is row 1's box 6 and row 2's box 2
+  const row2 = (id: string, column: number, code: string) => value(id, 2, column, { itemKey: 'body-vulva-mucus-inspect', type: MUCUS, content: mucusContent(code), time: timeOf(4 + column) }, { printedValue: code });
+  const saved = (id: string, day: number, code: string, row: number, column: number) => ({
+    id, streamIds: ['body-vulva-mucus-inspect'], type: MUCUS, content: mucusContent(code), time: timeOf(day),
+    clientData: { hdsSourceAnchor: { eventId: DOC, attachmentId: 'att1', page: 1, bbox: [1, 2, 3, 4] }, hdsSourceGrid: { row, column } }
+  });
+  const dayOf = (e: any) => new Date(e.time * 1000).toISOString().slice(0, 10);
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  function chart () {
+    const a6 = mucus('a6', 1, 6, '8C');
+    return [
+      mucus('a1', 1, 1, '4'), mucus('a2', 1, 2, '4'), mucus('a3', 1, 3, '4'), mucus('a4', 1, 4, '4'), mucus('a5', 1, 5, '4'), a6,
+      answer(a6, 'confirm', { candidateIds: ['a6'], written: [{ candidateId: 'a6', eventId: 'w6' }] }),
+      row2('b1', 1, '4'), row2('b2', 2, '10KL')
+    ];
+  }
+  // the chart reads `box` from hds-feminine-cycle-ui 0.26.0 on: the drawing is checked only with it
+  const readsBox = (() => {
+    const at = Date.parse('2026-01-01T12:00:00Z') / 1000;
+    const e = { time: at, streamIds: ['body-vulva-mucus-inspect'], type: MUCUS, content: mucusContent('4'), clientData: { hdsSourceAnchor: { eventId: 'd', attachmentId: 'a', page: 1 }, hdsSourceGrid: { row: 1, column: 1 } } };
+    const box = (row: number) => ({ eventId: 'd', attachmentId: 'a', page: 1, row });
+    const m = cycleUi.buildCycleChart([e], cycleUi.registry.get('creighton')!, { dayOf, today: '2026-02-01', draftRows: [{ id: '1', startDate: '2026-01-01', box: box(1), days: [] }, { id: '2', startDate: '2026-01-01', box: box(2), days: [] }] as any });
+    return (m.cycles[1].days[0] as any).otherRows != null;
+  })();
+
+  it('[C27-1] chartDraftOf: each row carries its place on the paper, the conversation\'s document, when its attachment and page are known', () => {
+    const rows = conv.chartDraftOf(of([...chart(), mucus('p1', 1, 3, '6C', { page: 2 })])).rows;
+    expect(rows.map((r) => r.box)).toEqual([
+      { eventId: DOC, attachmentId: 'att1', page: 1, row: 1 },
+      { eventId: DOC, attachmentId: 'att1', page: 1, row: 2 },
+      { eventId: DOC, attachmentId: 'att1', page: 2, row: 1 }
+    ]);
+    expect(rows.map((r) => r.startDate)).toEqual(['2026-01-05', '2026-01-09', '2026-01-05']);
+    // no attachment named: no box, the row compared as before
+    const bare = mucus('x1', 1, 1, '4');
+    delete bare.content.anchor.attachmentId;
+    expect(conv.chartDraftOf(of([bare])).rows[0]).not.toHaveProperty('box');
+  });
+
+  it.skipIf(!readsBox)('[C27-2] row 1\'s box saved: row 2\'s day is its own draft to check, row 1\'s box under it, never "recorded otherwise"', async () => {
+    const a = actions();
+    await render(<conv.ChartReview conversation={of(chart())} actions={a} recorded={[saved('w6', 6, '8C', 1, 6)]} dayOf={dayOf} today='2026-02-01' sourceOf={sourceOf} lang='en' />);
+    // row 1's box 6: the same as her saved value
+    expect(container.querySelectorAll('td[data-relation="same"]')).toHaveLength(1);
+    expect(container.querySelector('td[data-relation="differs"]')).toBeNull();
+    // row 2's box 2: its draft drawn (the path that dropped `relation` on a day written from this chart is not taken)
+    const cell = dayButton(1, 2)!.closest('td')!;
+    expect(cell.getAttribute('data-draft')).toBe('draft');
+    expect(cell.querySelector('.hdsfc-other-row')).not.toBeNull();
+    expect(cell.querySelector('.hdsfc-sr')!.textContent).toBe('Day 2, January 10, 2026: draft 10KL, not saved; also on Row 1, from January 5, 2026: 8C');
+    expect(container.textContent).not.toContain('≠');
+    await click(dayButton(1, 2));
+    expect(detail()!.textContent).not.toContain('You recorded this day otherwise.');
+    expect(button('Keep mine', detail()!)).toBeNull();
+    await click(button('Confirm', detail()!));
+    expect(a.confirm).toHaveBeenCalledWith(['b2'], expect.any(Number));
+  });
+
+  it.skipIf(!readsBox)('[C27-3] both boxes saved, different codes: each row the same as its own box, the other under it', async () => {
+    const base = chart();
+    const items = [...base, answer(base[8], 'confirm', { candidateIds: ['b2'], written: [{ candidateId: 'b2', eventId: 'w2' }] })];
+    await render(<conv.ChartReview conversation={of(items)} actions={actions()} recorded={[saved('w6', 6, '8C', 1, 6), saved('w2', 6, '10KL', 2, 2)]} dayOf={dayOf} today='2026-02-01' sourceOf={sourceOf} lang='en' />);
+    expect(container.querySelectorAll('td[data-relation="same"]')).toHaveLength(2);
+    expect(container.querySelectorAll('td .hdsfc-other-row')).toHaveLength(2);
+    expect(container.querySelector('td[data-relation="differs"]')).toBeNull();
+  });
+
+  it.skipIf(!readsBox)('[C27-4] her record of that day made elsewhere (no anchor) is still "recorded otherwise"', async () => {
+    const elsewhere = { id: 'h1', streamIds: ['body-vulva-mucus-inspect'], type: MUCUS, content: mucusContent('2'), time: timeOf(6) };
+    await render(<conv.ChartReview conversation={of(chart())} actions={actions()} recorded={[saved('w6', 6, '8C', 1, 6), elsewhere]} dayOf={dayOf} today='2026-02-01' sourceOf={sourceOf} lang='en' />);
+    await click(dayButton(1, 2));
+    expect(detail()!.textContent).toContain('You recorded this day otherwise.');
   });
 });

@@ -322,7 +322,10 @@ a row goes on to its last box with a value, whatever its state, `length`, so the
 days already in her record are drawn with her records). Since 0.77.0 (data-model 4.66.0) a row is dated by its values'
 `proposal.time`; undated while it has undated values (read before its day); from her kept `which-row-date` answer only
 when it has neither (boxes not read left after `done`). Each row's `ref` carries its `state` (hds-lib `gridRows`:
-`asked`, `checking`, `dated`, `day-not-kept`, `set-aside`, `unasked`), `notKeptDay` and `suggestedDay`.
+`asked`, `checking`, `dated`, `day-not-kept`, `set-aside`, `unasked`), `notKeptDay` and `suggestedDay`. Each row also
+carries its `box` (`{ eventId, attachmentId, page, row }`, the conversation's document, when its attachment and page are
+known; B-2026-12-14-27): with hds-feminine-cycle-ui ≥ 0.26.0, a day two rows share shows the other row's saved box under
+it ("↕"), never as "recorded otherwise". `recorded` must keep each event's `clientData` (`hdsSourceAnchor`, `hdsSourceGrid`).
 `ChartReview({ conversation, actions, recorded?, dayOf?, today?, sourceOf, columns?,
 lang?, contactName?, onEnterDay?, onReplace?, streamOf?, loadPdfJs?, pdfOptions?, selected?, onSelect?, showCrop?,
 renderDayPanel?, askRowDays?, firstDay?, status? })` draws the chart (`CycleChart`) and,
