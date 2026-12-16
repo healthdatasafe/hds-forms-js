@@ -94,5 +94,10 @@
     "unrs-resolver": false,
     "github:healthdatasafe/hds-feminine-cycle-ui": true,
     "github:healthdatasafe/hds-lib-js": true
+  },
+  "overrides": {
+    "sort-package-json": {
+      "globby": "^11.1.0"
+    }
   }
 }
