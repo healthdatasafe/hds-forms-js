@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.98.0] - 2026-12-16
+
+### Changed: a composite follows its eventType's `dependencies` (data-model 4.92.0 `nutrition/regimen-v1`)
+
+- **A conditional field shows only when its condition holds** (the schema form,
+  `dependencies.<key>: { properties: { <other>: { enum } } }`): `diets` appears on a `kind: diet` line only, and its
+  value is dropped when the kind changes, so the form no longer offers what the core refuses.
+- **Paired fields go together** (the array form, `dependencies.<key>: [<other>]`): entering `dailyEnergyValue` fills
+  its one-option `dailyEnergyUnit` (`energy/kcal`), clearing it drops the unit. Generic: any eventType declaring
+  `dependencies` gets the same behaviour (`src/components/fields/compositeDependencies.ts`). Test
+  `tests/compositeDependencies.test.tsx`. **For partners:** nothing to change.
+
 ## [0.97.0] - 2026-12-16
 
 ### Fixed
