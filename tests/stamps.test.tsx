@@ -230,6 +230,23 @@ describe('[STAMP] a box\'s stamp, proposed by a contact (0.88.0, data-model 4.78
     expect(button('Confirm')!.disabled).toBe(true);
   });
 
+  it('[STAMP8] a sticker refused for good leaves the strip and is said on its day; one whose call failed stays offered', async () => {
+    const a = actions();
+    a.confirm.mockResolvedValueOnce({ ok: true, refused: [{ candidateId: 's2', reason: 'unit-missing' }] } as any);
+    await render(review(chart(), a));
+    await click(container.querySelector('[data-chart-stamps-confirm]'));
+    await click(container.querySelector('[data-chart-stamps-check]')!.querySelector('[data-chart-stamps-yes]'));
+    const swatches = () => [...container.querySelectorAll('[data-chart-stamp-swatch]')].map((b) => b.getAttribute('data-chart-stamp-swatch'));
+    expect(swatches()).toEqual(['s1', 's4']);
+    await click(dayButton(2));
+    expect([...detail()!.querySelectorAll('[role="alert"]')].map((p) => p.textContent)).toEqual(['The unit is not printed: it cannot be saved as it is.']);
+    expect(detail()!.querySelector('[data-stamp-confirm="s2"]')).not.toBeNull();
+    a.confirm.mockRejectedValueOnce(new Error('offline'));
+    await click(container.querySelector('[data-chart-stamps-check]')!.querySelector('[data-chart-stamps-yes]'));
+    expect(a.confirm.mock.calls.at(-1)![0]).toEqual(['s1', 's4']);
+    expect(swatches()).toEqual(['s1', 's4']);
+  });
+
   it('[STAMP7] the texts in every locale the lib ships; the reason in a value\'s line', () => {
     for (const key of ['ask.stamp-differs', 'ask.confirmBoth', 'ask.changeStamp', 'ask.changeWriting', 'reason.stamp-differs', 'stamp.line', 'stamp.confirm', 'stamp.skip', 'chart.stampsConfirm', 'chart.stampsConfirmOne', 'chart.stampsCheck', 'chart.stampsYes', 'chart.stampsYesOne', 'chart.stampsStrip', 'chart.stampDay']) {
       for (const l of ['en', 'fr', 'es', 'it', 'pt-BR']) expect((CONVERSATION_TEXTS as any)[key][l], key + ' ' + l).toBeTruthy();
