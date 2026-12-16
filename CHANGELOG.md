@@ -22,7 +22,8 @@ confirmable (`skip` only), no value, and in no count.
 - `nextStep` / `conversationProgress`: not a value, not kept aside, never a step (nor the summary), not waiting.
 - Texts en, fr, es, it, pt-BR.
 - Dependencies: hds-lib 2.135.0, hds-feminine-cycle-ui 0.27.0 (peer ranges raised to them); the test app re-pinned to
-  the same.
+  the same. A host still on an older hds-feminine-cycle-ui still type-checks (the state is cast), but should take 0.27.0
+  with this version: an older one draws that day as an empty draft, not as not visible.
 
 ## [0.95.0] - 2026-12-16
 

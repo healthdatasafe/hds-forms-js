@@ -168,6 +168,12 @@ function modelStreamOf (itemKey: string): string | null {
   }
 }
 
+/**
+ * 0.96.0: hds-feminine-cycle-ui ≥ 0.27.0 `DraftState` (the peer range). Cast so a host still type-checking against an older
+ * cycle-ui compiles until it takes 0.27.0 with this version (an older one draws it as an empty draft).
+ */
+const NOT_VISIBLE = 'not-visible' as string as DraftState;
+
 /** Values drawn: read and not set aside; a box not read only while she has not answered it */
 const DRAWN = new Set(['open', 'confirmed', 'corrected']);
 
@@ -309,7 +315,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       const asked = box.ref.notReadIds.length > 0 || box.ref.askIds.length > 0;
       // 0.96.0 (4.93.0): a box outside the photo, nothing else of it (never with another value of its box)
       const hidden = !read && !asked && box.ref.notVisibleIds.length > 0;
-      const state: DraftState = box.edited ? 'edited' : hidden ? 'not-visible' : read && asked ? 'incomplete' : read ? 'draft' : 'unread';
+      const state: DraftState = box.edited ? 'edited' : hidden ? NOT_VISIBLE : read && asked ? 'incomplete' : read ? 'draft' : 'unread';
       byDay.set(day, box.ref);
       return { day, events: box.events, state, ref: box.ref };
     });
