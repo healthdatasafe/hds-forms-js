@@ -266,6 +266,8 @@ export function ChartReview ({
   const shownAt = (ids: string[]): number => shownAtKey(ids.map((id) => `${id}@${pvs.get(id)?.item.modified ?? ''}`).sort().join(','));
   const stillOpen = (id: string): boolean => pvs.get(id)?.state === 'open';
   const refusedIds = Object.keys(refused).filter(stillOpen);
+  // refused for good (not the data changed meanwhile, not a failed call): never offered again with its row's stickers
+  const settle = new Set(refusedIds.filter((id) => !MEANWHILE.has(refused[id]) && refused[id] !== 'failed'));
 
   /** What a host needs of a selected box (0.76.0, D80) */
   const infoOf = (sel: Selected | null, m: CycleChartModel<ChartDraftEvent | ChartEvent> | null): ChartSelectionInfo | null => {
@@ -364,12 +366,13 @@ export function ChartReview ({
   /**
    * 0.88.0 (data-model 4.78.0, D97): the row's sticker strip, its open stamps as swatches by day (a tap opens that day), and
    * their check in 2 taps: "Check the n stickers of {row}", then, beside the row's picture band, "Yes". The confirm names the
-   * stamps only, each in `stampsShown`; never the codes, never a stamp the strip does not show.
+   * stamps only, each in `stampsShown`; never the codes, never a stamp the strip does not show. A stamp refused for good
+   * (`settle`) leaves the strip and stays on its day; one whose call failed or that changed meanwhile stays offered.
    */
   const rowStamps = (c: ChartCycle<any>): ReactNode => {
     const ref = (c.ref as ChartRowRef | undefined) ?? null;
     if (ref == null || c.startDate == null) return null;
-    const items = c.days.flatMap((d) => stampsOf(refOf(d)).map((id) => ({ day: d.day, id, anchor: refOf(d)!.anchor, stamp: stampOf(pvs.get(id)!.item.content.proposal) })));
+    const items = c.days.flatMap((d) => stampsOf(refOf(d)).filter((id) => !settle.has(id)).map((id) => ({ day: d.day, id, anchor: refOf(d)!.anchor, stamp: stampOf(pvs.get(id)!.item.content.proposal) })));
     if (items.length === 0) return null;
     const name = rowName(ref);
     const ids = items.map((x) => x.id);
@@ -797,7 +800,7 @@ function DayDetail ({
   const dated = cycle.startDate != null && day.date != null;
   const state = day.draft?.state;
   const title = [cycle.title, tx('chart.day', { n: day.day }), day.date != null ? dayText(day.date, lang) : null].filter(Boolean).join(' · ');
-  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
+  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds, ...stampViews.map((pv) => pv.candidateId)].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
   const first = read[0] ?? notReadPvs[0] ?? askPvs[0] ?? stampViews[0];
   const label = first != null ? lineText(first.item.content) : title;
   const replaceKey = `${cycle.id}:${day.day}`;

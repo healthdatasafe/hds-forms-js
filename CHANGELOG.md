@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed (found while fixing B-2026-12-15-3)
+
+- `ChartReview`: **a sticker refused for good leaves the row's sticker strip** (as hds-reader-ui `ChartCheck`'s
+  `rowStampItems`): it stays on its day, where the day panel now says why it was refused (a sticker's refusal was not
+  said there). Re-sending it with the row's stickers was refused again. A sticker whose call failed, or whose value
+  changed meanwhile, stays offered. Test `[STAMP8]` (`stamps.test.tsx`). **For partners:** nothing to change.
+
 ## [0.94.0] - 2026-12-15
 
 - Dev pin hds-feminine-cycle-ui 0.26.0 (was 0.25.0): `[C27-2]`-`[C27-4]` now run; peer range unchanged (>= 0.25.0, `box` ignored by older).
