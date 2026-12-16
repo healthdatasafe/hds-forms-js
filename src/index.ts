@@ -12,6 +12,7 @@ export {
   prefillQuestionnaire,
   fetchCandidatesForQuestion,
   resolveQuestionEventType,
+  resolveQuestionStreamId,
   scopeToQueryParams
 } from './questionnaire/prefill';
 export type {
@@ -19,7 +20,8 @@ export type {
   PryvConnectionLike,
   PryvEvent,
   MatchEventFn,
-  ResolveEventTypeFn
+  ResolveEventTypeFn,
+  ResolveStreamIdFn
 } from './questionnaire/prefill';
 export { buildAnswerBatch, submitAnswerBatch } from './questionnaire/submit';
 export type {

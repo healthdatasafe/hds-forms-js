@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.97.0] - 2026-12-16
+
+### Fixed
+
+- **Questionnaire prefill without `baseStreams` matches the item's stream, not its event type alone**
+  (B-2026-12-16-4): `fetchCandidatesForQuestion` / `prefillQuestionnaire` query the item's `streamId` (and its
+  children) when the host gives no base streams, so an eventType shared by several items (`note/txt`, the home of
+  `lifestyle-work-occupation` since data-model 4.92.0) no longer prefills from another item's events. `baseStreams`,
+  when given, still win. New exports `resolveQuestionStreamId`, `ResolveStreamIdFn`; option `resolveStreamId`.
+  **For partners:** nothing to change; a host that passes `baseStreams` (hds-webapp) is not affected.
+
 ## [0.96.0] - 2026-12-16
 
 ### Added: a box outside the photo (data-model 4.93.0, B-2026-12-15-11)

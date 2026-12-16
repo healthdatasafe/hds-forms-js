@@ -79,6 +79,8 @@ export interface PrefillOptions {
    * their own item-key → eventType mapping.
    */
   resolveEventType?: ResolveEventTypeFn;
+  /** Override the item streamId lookup used when no `baseStreams` are given (default: the HDS model's item). */
+  resolveStreamId?: ResolveStreamIdFn;
 }
 
 /**
@@ -99,6 +101,22 @@ export function resolveQuestionEventType (question: QuestionDef): string | strin
     return options.map((o: { value: string }) => o.value).filter(Boolean);
   }
   return null;
+}
+
+export type ResolveStreamIdFn = (question: QuestionDef) => string | null;
+
+/**
+ * The streamId of the question's item, used to scope the lookup when the host passes no `baseStreams`: an eventType
+ * can be shared by several items (`note/txt`), so the type alone would match another item's events (B-2026-12-16-4).
+ * Null when the item or the model is not available.
+ */
+export function resolveQuestionStreamId (question: QuestionDef): string | null {
+  try {
+    const streamId = (getHDSModel().itemsDefs.forKey(question.itemRef, false)?.data as any)?.streamId;
+    return typeof streamId === 'string' ? streamId : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -132,7 +150,8 @@ export async function fetchCandidatesForQuestion (
   baseStreams: string[] | undefined,
   nowSeconds: number,
   maxCandidates: number,
-  resolveEventType: ResolveEventTypeFn = resolveQuestionEventType
+  resolveEventType: ResolveEventTypeFn = resolveQuestionEventType,
+  resolveStreamId: ResolveStreamIdFn = resolveQuestionStreamId
 ): Promise<PryvEvent[]> {
   const eventType = resolveEventType(question);
   if (eventType == null) return [];
@@ -143,7 +162,13 @@ export async function fetchCandidatesForQuestion (
     types,
     ...scopeParams
   };
-  if (baseStreams && baseStreams.length > 0) params.streams = baseStreams;
+  if (baseStreams && baseStreams.length > 0) {
+    params.streams = baseStreams;
+  } else {
+    // no base streams: the item's own stream (and its children), so a shared eventType matches only this item
+    const itemStreamId = resolveStreamId(question);
+    if (itemStreamId != null) params.streams = [itemStreamId];
+  }
   const result = await connection.get('events', params) as { events?: PryvEvent[] } | null;
   return result?.events ?? [];
 }
@@ -165,13 +190,14 @@ export async function prefillQuestionnaire (opts: PrefillOptions): Promise<Recor
     connection, request, baseStreams, matchEvent,
     maxCandidatesPerQuestion = 100,
     nowSeconds = Math.floor(Date.now() / 1000),
-    resolveEventType
+    resolveEventType,
+    resolveStreamId
   } = opts;
   const entries = Object.entries(request.questions);
   // Per-question lookups are independent — fan out in parallel.
   const filled = await Promise.all(entries.map(async ([key, question]): Promise<[string, AnswerEntry] | null> => {
     const candidates = await fetchCandidatesForQuestion(
-      connection, question, baseStreams, nowSeconds, maxCandidatesPerQuestion, resolveEventType
+      connection, question, baseStreams, nowSeconds, maxCandidatesPerQuestion, resolveEventType, resolveStreamId
     );
     const matched = matchEvent
       ? candidates.filter((e) => matchEvent(e, question))
