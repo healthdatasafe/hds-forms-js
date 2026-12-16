@@ -1,7 +1,7 @@
 import { cmcConversation } from 'hds-lib';
 import type { ConversationItem, DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { alreadyInRecord, batchCandidates, isWritten, rowBlock, undatedTwinsOf, type RowBlock, type RowBlockOptions } from './rowBlock';
-import { notRead, tx } from './labels';
+import { notRead, notVisible, tx } from './labels';
 import { ON_HOLD } from './workInProgress';
 
 /**
@@ -201,10 +201,11 @@ export function nextStep (conv: DocumentConversation, engines: readonly string[]
   if (clear.length > 0) return { kind: 'value', key: itemKey(clear[0].item), value: clear[0] };
 
   if (opts.summaryAcknowledged === true) return null;
-  const keptAside = values.filter((pv) => pv.state === 'open' && LINE_STATUSES.has(pv.item.content.status));
+  // 0.96.0 (4.93.0): a box outside the photo is no line kept aside: it is no value, her chart shows its day (skip only)
+  const keptAside = values.filter((pv) => pv.state === 'open' && LINE_STATUSES.has(pv.item.content.status) && !notVisible(pv.item.content));
   const waiting: Array<{ value: ProposedValueView; block: RowBlock }> = [];
   for (const pv of values) {
-    if (pv.state !== 'open' || LINE_STATUSES.has(pv.item.content.status) || askAnswerable(pv)) continue;
+    if (pv.state !== 'open' || LINE_STATUSES.has(pv.item.content.status) || notVisible(pv.item.content) || askAnswerable(pv)) continue;
     const block = rowBlock(conv, pv, engines, blockOpts);
     if (block != null) waiting.push({ value: pv, block });
   }
@@ -342,7 +343,8 @@ export function conversationProgress (conv: DocumentConversation, engines: reado
   // a box with writing that was not read is no value: it has its own line ("6 boxes with writing were not read"), and
   // "88 values" is the number of "88 results read on this picture" (D64)
   // 0.87.0 (4.77.0): nor a box marked unsure whose readings disagree (no proposal: the contact's `notRead`)
-  const unread = new Set(conv.proposedValues.filter((pv) => notRead(pv.item.content) || (cmcConversation.isAsk(pv.item.content) && pv.item.content.proposal == null)).map((pv) => pv.candidateId));
+  // 0.96.0 (4.93.0): nor a box outside the photo (`not-visible`): in no count, neither of values nor of "not read"
+  const unread = new Set(conv.proposedValues.filter((pv) => notRead(pv.item.content) || notVisible(pv.item.content) || (cmcConversation.isAsk(pv.item.content) && pv.item.content.proposal == null)).map((pv) => pv.candidateId));
   // 0.87.1: a box proposed again on its day counts once (its undated twin not)
   const twins = undatedTwinsOf(conv);
   const candidates = new Set([...present.keys(), ...answeredBy.keys(), ...written].filter((id) => !replaced.has(id) && !unread.has(id) && !twins.has(id)));

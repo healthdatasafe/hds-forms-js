@@ -1208,3 +1208,105 @@ describe('[CHART-27] B-2026-12-14-27 (design Fable D64): a day two rows of the p
     expect(detail()!.textContent).toContain('You recorded this day otherwise.');
   });
 });
+
+describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the photo, reason not-visible', () => {
+  const E = ['hds-reader'];
+  const ready = { status: 'awaiting-answers' };
+  const ROW = 'att1:1:1';
+  function notVisible (id: string, row: number, column: number) {
+    return item('proposed-value', { candidateId: id, grid: { row, column }, anchor: { attachmentId: 'att1', page: 1 }, printed: { label: String(column) }, status: 'unmapped', reason: 'not-visible', extraction: EXTRACTION });
+  }
+  function chart (extra: any[] = []) {
+    const q1 = rowQ(1);
+    return [
+      q1, dayAnswer(q1, '2026-01-05'),
+      bleeding('a1', 1, 1, 0.35), bleeding('a2', 1, 2, 0.35), bleeding('a3', 1, 3, 0.35),
+      notVisible('nv4', 1, 4), notVisible('nv5', 1, 5),
+      ...extra
+    ];
+  }
+  const sourceOf = () => ({ kind: 'image', url: 'data:image/png;base64,AAAA' }) as any;
+  const review = (a: any, extra: Record<string, any> = {}, items = chart()) => (
+    <conv.ChartReview conversation={of(items)} actions={a} recorded={[]} dayOf={() => null} today='2026-02-01' sourceOf={sourceOf} lang='en' {...extra} />
+  );
+  const labels = () => import('../src/conversation/labels');
+
+  it('[NV-1] chartDraftOf: its day is not-visible, in notVisibleIds only; once skipped it is no longer drawn, nor draws the row to it', () => {
+    const draft = conv.chartDraftOf(of(chart()));
+    const days = draft.rows[0].days;
+    expect(days.map((d) => [d.day, d.state])).toEqual([[1, 'draft'], [2, 'draft'], [3, 'draft'], [4, 'not-visible'], [5, 'not-visible']]);
+    expect(draft.days.get(ROW)!.get(4)).toMatchObject({ candidateIds: [], notReadIds: [], askIds: [], stampIds: [], notVisibleIds: ['nv4'] });
+    expect(draft.rows[0].startDate).toBe('2026-01-05');
+    const base = chart();
+    const skipped = conv.chartDraftOf(of([...base, answer(base[6], 'skip', { candidateIds: ['nv5'] })]));
+    expect(skipped.rows[0].days.map((d) => d.day)).toEqual([1, 2, 3, 4]);
+    expect(skipped.rows[0].length).toBeUndefined();
+  });
+
+  it('[NV-2] the chart: the day shows "Not visible on the photo", is no button and no day to check; the row confirm leaves it out', async () => {
+    const a = actions();
+    await render(review(a));
+    const cells = container.querySelectorAll('td[data-draft="not-visible"]');
+    expect(cells).toHaveLength(2);
+    expect(cells[0].textContent).toContain('Not visible on the photo');
+    expect(cells[0].querySelector('button')).toBeNull();
+    expect(dayButton(0, 4)).toBeNull();
+    expect(dayButton(0, 3)).not.toBeNull();
+    await click(container.querySelector('[data-chart-row-confirm]'));
+    await click(container.querySelector('[data-chart-row-check] button'));
+    expect(a.confirm).toHaveBeenCalledWith(['a1', 'a2', 'a3'], expect.any(Number));
+  });
+
+  it('[NV-3] its day selected by the host: said not visible, no Confirm or Change; Enter this day or Skip only', async () => {
+    const a = actions();
+    const onEnterDay = vi.fn();
+    const onSelect = vi.fn();
+    await render(review(a, { onEnterDay, onSelect, selected: { cycleId: ROW, day: 4 } }));
+    const d = detail()!;
+    expect(d.querySelector('[data-chart-not-visible]')!.textContent).toBe('Row 1, box 4: not visible on the photo');
+    expect(d.textContent).toContain('This box is outside the photo: nothing was read for this day. If you wrote something there, enter it yourself.');
+    expect(button('Confirm', d)).toBeNull();
+    expect(button('Change', d)).toBeNull();
+    expect(button('Not on my chart', d)).toBeNull();
+    await click(button('Enter this day', d));
+    expect(onEnterDay).toHaveBeenCalledWith({ date: '2026-01-08', candidateIds: ['nv4'] });
+    await click(button('Skip', d));
+    expect(a.dismiss).toHaveBeenCalledWith(['nv4'], 'skip', expect.any(Number));
+    expect(a.confirm).not.toHaveBeenCalled();
+  });
+
+  it('[NV-4] in no count and no step: not a value, not "not read", not kept aside; said on its own line', async () => {
+    const c = of(chart());
+    const p = conv.conversationProgress(c, E, ready);
+    expect(p.values).toBe(3);
+    expect(p.keptAside).toBe(0);
+    const l = await labels();
+    expect(l.notReadText(c)).toBeNull();
+    expect(l.notVisibleText(c)).toBe('2 boxes are not visible on the photo.');
+    expect(l.pictureText(c)).toMatch(/^3 results read/);
+    const one = of(chart().filter((i) => i.content.candidateId !== 'nv5'));
+    expect(l.notVisibleText(one)).toBe('1 box is not visible on the photo.');
+    expect(l.reasonText('not-visible')).toContain('This box is outside the photo');
+    // a box outside the photo alone: no step, not even the summary (a not-read would be kept aside there)
+    const q1 = rowQ(1);
+    const alone = of([q1, dayAnswer(q1, '2026-01-05'), notVisible('nv4', 1, 4)]);
+    expect(conv.nextStep(alone, E, ready)).toBeNull();
+    expect(conv.conversationProgress(alone, E, ready)).toMatchObject({ values: 0, keptAside: 0 });
+    const q2 = rowQ(1);
+    const unread = of([q2, dayAnswer(q2, '2026-01-05'), notRead('n4', 1, 4)]);
+    expect(conv.nextStep(unread, E, ready)?.kind).toBe('summary');
+    expect(conv.rowBlock(alone, alone.proposedValues[0], E, ready)).toBe('status');
+  });
+
+  it('[NV-5] DocumentConversationCard: its line says why, Skip only (no Review, Confirm or Ask for it), the count line', async () => {
+    const a = actions();
+    const status = { hds: { kind: 'task-status', status: 'awaiting-answers' } } as any;
+    await render(<conv.DocumentConversationCard conversation={of(chart())} status={status} engines={E} title='Chart' contactName='HDS Reader' sourceOf={() => null} actions={a} />);
+    expect(container.querySelector('[data-not-visible-count]')!.textContent).toBe('2 boxes are not visible on the photo.');
+    const li = container.querySelector('[data-candidate="nv4"]')!;
+    expect(li.textContent).toContain('This box is outside the photo');
+    expect(buttons(li).map((b) => b.textContent?.trim())).toEqual(['Skip']);
+    await click(button('Skip', li));
+    expect(a.dismiss).toHaveBeenCalledWith(['nv4'], 'skip', expect.any(Number));
+  });
+});

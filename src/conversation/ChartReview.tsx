@@ -108,6 +108,8 @@ export interface ChartSelectionInfo extends ChartSelection {
   askIds: string[];
   /** 0.88.0 (data-model 4.78.0): its stamp a contact proposed, drawn (open, confirmed or corrected); never in `candidateIds` */
   stampIds: string[];
+  /** 0.96.0 (data-model 4.93.0): the box outside the photo, not answered yet (`skip` only, never confirmed); only when it is one */
+  notVisibleIds?: string[];
   /** Where the box is on the document (`page`, `bbox` in percent: x, y, width, height, origin top left) */
   anchor: ChartAnchor | null;
 }
@@ -256,6 +258,7 @@ export function ChartReview ({
     const ref = refOf(day);
     if (ref == null) return false;
     // a day the same as hers stays one to check while its values are open: she says it is already in her record
+    // 0.96.0 (4.93.0): a box outside the photo (`notVisibleIds`) is never one to check: nothing to confirm, no next step
     return openOf(ref).length > 0 || ref.notReadIds.length > 0 || asksOf(ref).length > 0 || stampsOf(ref).length > 0;
   };
   const checkOpts = { actionable };
@@ -274,7 +277,7 @@ export function ChartReview ({
     if (sel == null || m == null) return null;
     const d = m.cycles.find((c) => c.id === sel.cycleId)?.days.find((x) => x.day === sel.day) ?? null;
     const ref = d != null ? refOf(d) : null;
-    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], askIds: [...(ref?.askIds ?? [])], stampIds: [...(ref?.stampIds ?? [])], anchor: ref?.anchor ?? null };
+    return { cycleId: sel.cycleId, day: sel.day, date: d?.date ?? null, candidateIds: [...(ref?.candidateIds ?? [])], notReadIds: [...(ref?.notReadIds ?? [])], askIds: [...(ref?.askIds ?? [])], stampIds: [...(ref?.stampIds ?? [])], ...(ref != null && ref.notVisibleIds.length > 0 ? { notVisibleIds: [...ref.notVisibleIds] } : {}), anchor: ref?.anchor ?? null };
   };
   const select = (sel: Selected | null): void => {
     if (!controlled) setOwnSelected(sel);
@@ -609,7 +612,7 @@ export function ChartReview ({
   const refusedDays = new Set(refusedIds);
   const renderDay = (d: ChartDay<any>): ReactNode => {
     const r = refOf(d);
-    if (r == null || ![...r.candidateIds, ...r.notReadIds, ...r.askIds, ...r.stampIds].some((id) => refusedDays.has(id))) return null;
+    if (r == null || ![...r.candidateIds, ...r.notReadIds, ...r.askIds, ...r.stampIds, ...r.notVisibleIds].some((id) => refusedDays.has(id))) return null;
     return <span className='block text-xs font-bold text-red-700 dark:text-red-400' data-chart-refused=''><span aria-hidden='true'>!</span><span className='sr-only'>{tx('chart.refusedMark')}</span></span>;
   };
 
@@ -797,11 +800,14 @@ function DayDetail ({
   const undated = [...read, ...askPvs, ...stampViews].some((pv) => pv.state === 'open' && cmcConversation.isUndatedGridValue(pv.item.content));
   const open = read.filter((pv) => pv.state === 'open' && !cmcConversation.isUndatedGridValue(pv.item.content)).map((pv) => pv.candidateId);
   const notReadIds = notReadPvs.map((pv) => pv.candidateId);
+  // 0.96.0 (data-model 4.93.0): the box outside the photo, open: never confirmed, `skip` only; she may enter the day herself
+  const notVisiblePvs = (dayRef?.notVisibleIds ?? []).map((id) => pvs.get(id)).filter((pv): pv is ProposedValueView => pv != null && pv.state === 'open');
+  const notVisibleIds = notVisiblePvs.map((pv) => pv.candidateId);
   const dated = cycle.startDate != null && day.date != null;
   const state = day.draft?.state;
   const title = [cycle.title, tx('chart.day', { n: day.day }), day.date != null ? dayText(day.date, lang) : null].filter(Boolean).join(' · ');
-  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds, ...stampViews.map((pv) => pv.candidateId)].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
-  const first = read[0] ?? notReadPvs[0] ?? askPvs[0] ?? stampViews[0];
+  const texts = [...new Set([...read.map((pv) => pv.candidateId), ...notReadIds, ...askIds, ...stampViews.map((pv) => pv.candidateId), ...notVisibleIds].filter((id) => refused[id] != null && pvs.get(id)?.state === 'open').map((id) => refusalText(refused[id], contactName)))];
+  const first = read[0] ?? notReadPvs[0] ?? askPvs[0] ?? stampViews[0] ?? notVisiblePvs[0];
   const label = first != null ? lineText(first.item.content) : title;
   const replaceKey = `${cycle.id}:${day.day}`;
 
@@ -925,6 +931,19 @@ function DayDetail ({
       )
     : null;
 
+  // 0.96.0 (4.93.0): the box outside the photo: hers to enter, as a box not read, or to skip; never a Confirm or Change
+  const hiddenAt = shownAt(notVisibleIds);
+  const hidden = actions != null && notVisibleIds.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
+    ? (
+      <div className='flex flex-wrap gap-2' data-chart-not-visible-answers=''>
+        {onEnterDay != null && dated && (
+          <button type='button' className={btn.primary} disabled={!can} onClick={() => onEnterDay({ date: day.date!, candidateIds: notVisibleIds })}>{tx('chart.enterIt')}</button>
+        )}
+        <button type='button' className={btn.ghost} disabled={!can} onClick={() => { act(notVisibleIds, () => actions.dismiss(notVisibleIds, 'skip', hiddenAt)); }}>{tx('skip')}</button>
+      </div>
+      )
+    : null;
+
   // 0.87.0 (4.77.0, D110): the box the chart marks unsure, its own card: one answer covers this box's asks only
   const askAt = shownAt(askIds);
   const asked = askPvs.length > 0 && replacing !== replaceKey && (correcting == null || !open.includes(correcting))
@@ -1010,8 +1029,14 @@ function DayDetail ({
               {boxMismatchText(pv.item.content) != null && <span className='block text-xs font-medium text-amber-700 dark:text-amber-400' data-box-mismatch=''>{boxMismatchText(pv.item.content)}</span>}
             </li>
           ))}
+          {notVisiblePvs.map((pv) => (
+            <li key={pv.candidateId} className='text-sm' data-candidate={pv.candidateId} data-chart-not-visible=''>
+              {tx('chart.notVisibleLine', { line: lineText(pv.item.content) })}
+            </li>
+          ))}
         </ul>
       </div>
+      {notVisiblePvs.length > 0 && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.notVisible') : tx('reason.not-visible')}</p>}
       {state === 'incomplete' && <p className='text-xs font-medium text-amber-700 dark:text-amber-400' data-chart-partly=''>{tx('grid.partly')}</p>}
       {state === 'unread' && notReadPvs.length > 0 && <p className='text-xs font-medium text-amber-700 dark:text-amber-400'>{handOver != null ? tx('handOver.unread') : tx('chart.unread')}</p>}
       {day.relation === 'differs' && <p className='text-sm'>{handOver != null ? tx('handOver.differs', { name: who }) : tx('chart.differs')}</p>}
@@ -1022,8 +1047,9 @@ function DayDetail ({
       {intercourse}
       {stampLines}
       {unread}
+      {hidden}
       {asked}
-      {answers == null && intercourse == null && unread == null && asked == null && openStamps.length === 0 && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
+      {answers == null && intercourse == null && unread == null && hidden == null && asked == null && openStamps.length === 0 && !undated && day.relation !== 'same' && <p className={small}>{tx('chart.nothingLeft')}</p>}
       {notice != null && <p className='text-sm' role='status'>{notice}</p>}
       {texts.map((t) => <p key={t} className='text-sm text-red-700 dark:text-red-400' role='alert'>{t}</p>)}
       {showCrop && (
