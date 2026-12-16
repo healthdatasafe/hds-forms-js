@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.96.0] - 2026-12-16
+
+### Added: a box outside the photo (data-model 4.93.0, B-2026-12-15-11)
+
+A Creighton chart box of a row the contact read that lies outside the photo now comes as a proposed value with
+`status: 'unmapped'`, `reason: 'not-visible'` (`printed.label`, `grid`, `anchor`; no value, no proposal). It is never
+confirmable (`skip` only), no value, and in no count.
+
+- `labels`: `notVisible(c)` predicate (by `reason`, as hds-lib `isNotVisible`); `notVisibleText(conv)` "{n} boxes are
+  not visible on the photo." (singular form too), shown under the picture count in `DocumentConversationCard` and the
+  step bubble; `pictureText` no longer counts it; `reasonText('not-visible')` explains it ("This box is outside the
+  photo: nothing was read for this day. If you wrote something there, enter it yourself.").
+- `chartDraftOf`: `ChartDayRef.notVisibleIds`; the day's state is `not-visible` (hds-feminine-cycle-ui 0.27.0
+  `DraftState`, a hatched cell "Not visible on the photo", never a button) while it is open; once answered it is not
+  drawn and no longer draws its row on to it.
+- `ChartReview`: never a day to check, never in a row's confirm or its sticker strip; on a host's selection of it
+  (`selected`), the day says it is not visible with the explanation, and offers "Enter this day" (`onEnterDay`, as a box
+  not read) and Skip only. `ChartSelectionInfo.notVisibleIds` when the box is one. A professional's check
+  (`handOver`) has its own explanation.
+- `nextStep` / `conversationProgress`: not a value, not kept aside, never a step (nor the summary), not waiting.
+- Texts en, fr, es, it, pt-BR.
+- Dependencies: hds-lib 2.135.0, hds-feminine-cycle-ui 0.27.0 (peer ranges raised to them); the test app re-pinned to
+  the same.
+
 ## [0.95.0] - 2026-12-16
 
 ### Test app and CI

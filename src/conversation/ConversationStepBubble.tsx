@@ -6,7 +6,7 @@ import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDoc
 import { AskCard } from './AskCard';
 import { askBoxDay } from './chartDraft';
 import type { PdfJsLike } from './pdfjs';
-import { documentKindLabel, frequencyMissing, isPartlyRead, itemLabel, lineText, notReadText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
+import { documentKindLabel, frequencyMissing, isPartlyRead, itemLabel, lineText, notReadText, notVisibleText, noticeText, pictureText, proposalText, proposedDateText, questionText, reasonText, tx, valueDayText } from './labels';
 import { QuestionCard } from './QuestionCard';
 import { suggestedRowDay } from './rowDaySuggestion';
 import { ValueCorrectionEditor } from './ValueCorrectionEditor';
@@ -134,7 +134,7 @@ export function ConversationStepBubble ({
 
   // a picture: how many results were read on it, until she answered one of them
   const picture = step.kind !== 'question' && step.kind !== 'document' && conversation.proposedValues.every((pv) => UNANSWERED.has(pv.state))
-    ? [pictureText(conversation), notReadText(conversation)].filter((t) => t != null).join(' ') || null
+    ? [pictureText(conversation), notReadText(conversation), notVisibleText(conversation)].filter((t) => t != null).join(' ') || null
     : null;
 
   // her note sent on its own: the item set aside with it (a value, a question, a proposed document)

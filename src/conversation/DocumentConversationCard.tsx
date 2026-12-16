@@ -4,7 +4,7 @@ import type { ConversationAlert, DocumentConversation, ProposedValueView } from 
 import type { AnchoredDocumentSource } from './AnchoredDocumentView';
 import { AskCard } from './AskCard';
 import type { PdfJsLike } from './pdfjs';
-import { boxMismatchText, gridRowKey, isPartlyRead, lineText, notRead, notReadText, noticeText, pictureText, tx, valueDayText } from './labels';
+import { boxMismatchText, gridRowKey, isPartlyRead, lineText, notRead, notReadText, notVisibleText, noticeText, pictureText, tx, valueDayText } from './labels';
 import { QuestionCard, type QuestionAnswer } from './QuestionCard';
 import { suggestedRowDay } from './rowDaySuggestion';
 import { conversationProgress } from './nextStep';
@@ -113,6 +113,8 @@ export function DocumentConversationCard ({
   // the same total as the status bubble above (B-2026-11-27-32)
   const picture = pictureText(conv, conversationProgress(conv, engines, { status: workStatus ?? null }).values);
   const notReadBoxes = notReadText(conv);
+  // 0.96.0 (data-model 4.93.0): the boxes outside the photo, their own line (never in "not read")
+  const notVisibleBoxes = notVisibleText(conv);
   const writtenRows = new Set(conv.proposedValues.filter((p) => isWritten(conv, p)).map((p) => gridRowKey(p.item.content)));
   // the contact's `counts` also count the values of rows not dated yet: once her conversation lists values or questions,
   // the status bubble's own total is the one she reads, the card says only the state (B-2026-11-27-8)
@@ -169,6 +171,7 @@ export function DocumentConversationCard ({
           <ManagedLine actions={actions} className={cx(small, 'mt-1')} />
           {viewer === 'person' && picture != null && <p className={cx(small, 'mt-1')} data-picture-count=''>{picture}</p>}
           {notReadBoxes != null && <p className={cx(small, 'mt-1')} data-not-read-count=''>{notReadBoxes}</p>}
+          {notVisibleBoxes != null && <p className={cx(small, 'mt-1')} data-not-visible-count=''>{notVisibleBoxes}</p>}
           {batch.length > 1 && actions != null && (
             <button type='button' className={cx(btn.primary, 'mt-2 w-full')} disabled={!writes} onClick={() => run('batch', () => actions.confirm(batch.map((p) => p.candidateId), shownAt))}>
               {tx('confirmAll', { n: batch.length })}

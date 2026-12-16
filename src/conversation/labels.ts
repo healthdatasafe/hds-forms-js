@@ -158,7 +158,7 @@ export function proposalText (p: { itemKey?: string; type?: string; content?: un
  * compare with the page. Null for a document read from its text (`extraction.backend` `text-layer`, or not given).
  */
 export function pictureText (conv: DocumentConversation, total?: number): string | null {
-  const present = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && readOnPicture(pv.item.content) && !notRead(pv.item.content)).length;
+  const present = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && readOnPicture(pv.item.content) && !notRead(pv.item.content) && !notVisible(pv.item.content)).length;
   if (present === 0) return null;
   // `total`: the status bubble's own count (`conversationProgress().values`), so both say the same number, also once
   // the contact deleted what she answered (B-2026-11-27-32)
@@ -248,6 +248,12 @@ export function lineText (c: Record<string, any>): string {
 /** A box with writing the contact proposes nothing from, or not from all of it (4.36.0) */
 export const notRead = (c: Record<string, any>): boolean => c.status === 'unmapped' && c.reason === 'not-read';
 
+/**
+ * 0.96.0 (data-model 4.93.0): a box of a dated grid outside the photo (reason `not-visible`): nothing was read, no value, never
+ * confirmable (`skip` only), in no count. Read by its reason alone, as hds-lib `isNotVisible` (a writer that set another status: R8).
+ */
+export const notVisible = (c: Record<string, any> | null | undefined): boolean => c?.reason === 'not-visible';
+
 /** The box of a dated grid a proposed value or a question is about: its attachment, its page and its place; null for none */
 export function boxKey (c: Record<string, any>): string | null {
   const anchor = c.anchor ?? c.context?.anchor;
@@ -283,6 +289,13 @@ export function notReadText (conv: DocumentConversation): string | null {
   const n = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && notRead(pv.item.content)).length;
   if (n === 0) return null;
   return n === 1 ? tx('grid.notReadOne', { n }) : tx('grid.notRead', { n });
+}
+
+/** 0.96.0 (4.93.0): how many boxes are outside the photo (a dated grid), as `notReadText`; null when none */
+export function notVisibleText (conv: DocumentConversation): string | null {
+  const n = conv.proposedValues.filter((pv) => pv.state !== 'replaced' && notVisible(pv.item.content)).length;
+  if (n === 0) return null;
+  return n === 1 ? tx('grid.notVisibleCountOne', { n }) : tx('grid.notVisibleCount', { n });
 }
 
 /** Whether a value was read from a picture: its `extraction.backend` is given, and is not the document's text */

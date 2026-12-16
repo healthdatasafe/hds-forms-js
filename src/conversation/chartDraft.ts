@@ -1,7 +1,7 @@
 import { cmcConversation, getHDSModel } from 'hds-lib';
 import type { DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { ChartDraftRow, DraftState } from 'hds-feminine-cycle-ui';
-import { boxKey, gridRowKey, notRead } from './labels';
+import { boxKey, gridRowKey, notRead, notVisible } from './labels';
 import { anchorOn, undatedTwinsOf } from './rowBlock';
 import { localToday } from './rowDaySuggestion';
 import { isStampValue } from './stamps';
@@ -45,6 +45,11 @@ export interface ChartDayRef {
    * asks (`stamp-differs`) is in `askIds`.
    */
   stampIds: string[];
+  /**
+   * 0.96.0 (data-model 4.93.0): the box outside the photo (reason `not-visible`), not answered yet: no value, never
+   * confirmable (`skip` only), never in `candidateIds`; its day is `not-visible`
+   */
+  notVisibleIds: string[];
   anchor: ChartAnchor | null;
   attachmentId: string | null;
 }
@@ -179,8 +184,8 @@ function rowKeyOf (r: cmcConversation.GridRow): string {
 /**
  * A dated grid's proposed values as the rows of a chart draft (hds-feminine-cycle-ui `buildCycleChart({ draftRows })`).
  * Pure. A row per page and `grid.row`, a day per box (`grid.column`); a day is `edited` when a value of it was corrected,
- * `incomplete` when part of the box was not read, `unread` when none of it was (0.87.0: or it is asked, `askIds`), else
- * `draft`. 0.77.0 (data-model 4.66.0):
+ * `incomplete` when part of the box was not read, `unread` when none of it was (0.87.0: or it is asked, `askIds`), 0.96.0
+ * `not-visible` when the box is outside the photo (data-model 4.93.0, open), else `draft`. 0.77.0 (data-model 4.66.0):
  * a row is dated from its dated values (`proposal.time`); undated while it has undated values (its day not placed yet);
  * from her kept answer to its `which-row-date` only when it has neither (its boxes not read, after `done`,
  * B-2026-12-01-29). Values skipped, already in her record, asked for or read again are not drawn. Not a dated grid: no
@@ -230,7 +235,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const anchor = anchorOn<ChartAnchor>(c.anchor, conv.about);
     let box = row.boxes.get(column);
     if (box == null) {
-      box = { ref: { candidateIds: [], notReadIds: [], askIds: [], stampIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
+      box = { ref: { candidateIds: [], notReadIds: [], askIds: [], stampIds: [], notVisibleIds: [], anchor, attachmentId: anchor?.attachmentId ?? null }, events: [], edited: false };
       row.boxes.set(column, box);
     }
     if (box.ref.anchor == null && anchor != null) box.ref = { ...box.ref, anchor, attachmentId: anchor.attachmentId ?? null };
@@ -242,6 +247,12 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
   for (const pv of conv.proposedValues) {
     const c = pv.item.content;
     if (c.grid == null || twins.has(pv.candidateId)) continue;
+    // 0.96.0 (4.93.0): a box outside the photo is no box of its row: drawn (`not-visible`) only while she has not answered
+    // it, and once answered it neither draws the row on to it nor dates it
+    if (notVisible(c)) {
+      if (pv.state === 'open') boxOf(pv)?.ref.notVisibleIds.push(pv.candidateId);
+      continue;
+    }
     // a day she answered already (in her record, set aside, asked for) is not drawn as a draft, but the row goes on to
     // it: her records on that day are drawn there
     rowOf(pv);
@@ -296,7 +307,9 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       const read = box.events.length > 0;
       // a box asked (0.87.0) is drawn as one not read: nothing of it is proposed
       const asked = box.ref.notReadIds.length > 0 || box.ref.askIds.length > 0;
-      const state: DraftState = box.edited ? 'edited' : read && asked ? 'incomplete' : read ? 'draft' : 'unread';
+      // 0.96.0 (4.93.0): a box outside the photo, nothing else of it (never with another value of its box)
+      const hidden = !read && !asked && box.ref.notVisibleIds.length > 0;
+      const state: DraftState = box.edited ? 'edited' : hidden ? 'not-visible' : read && asked ? 'incomplete' : read ? 'draft' : 'unread';
       byDay.set(day, box.ref);
       return { day, events: box.events, state, ref: box.ref };
     });
