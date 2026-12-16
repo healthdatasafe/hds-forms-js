@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Test app and CI
+
+- **`npm run build:app` builds again**: the test app (`src-test-app`) pinned hds-lib 2.85.0 and
+  hds-feminine-cycle-ui 0.20.0 while `src/` needs hds-lib ≥ 2.130.0 (`readerQuota`, `rowDayRefusal`, `isAsk`,
+  `askBoxOf` … not exported). Re-pinned to hds-lib 2.133.0 and hds-feminine-cycle-ui 0.26.0; `allowScripts` added
+  (as the root package, plus backloop.dev's certificate download). No change to `src/`.
+- CI: new `test-app-build` job runs `npm run build:app` so the test app's pins cannot rot unseen. It installs the
+  private hds-react-timeline, so like `consumer-typecheck` it needs the `HDS_CI_TOKEN` secret and is skipped, with
+  a warning, while that secret is not set.
+
 ### Security (Dependabot)
 
 - Dev dependencies, lockfile only: `sort-package-json` (under `source-licenser`) now takes `globby` 11.1.0 through an

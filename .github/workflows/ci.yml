@@ -63,7 +63,45 @@ jobs:
         else
           echo "ok=false" >> "$GITHUB_OUTPUT"
           echo "::warning::HDS_CI_TOKEN is not set: the hds-webapp typecheck did NOT run (consumer-typecheck is skipped)."
+          echo "::warning::HDS_CI_TOKEN is not set: the test app build did NOT run (test-app-build is skipped)."
         fi
+
+  # The test app (src-test-app, `npm run build:app`) against this branch's sources, so its pins cannot rot behind
+  # what src/ needs again (it sat on hds-lib 2.85.0 while src/ needed 2.130.0). It depends on the private
+  # hds-react-timeline, so it needs HDS_CI_TOKEN like consumer-typecheck, and is skipped (with the guard's warning)
+  # without it.
+  test-app-build:
+    needs: consumer-guard
+    if: needs.consumer-guard.outputs.ok == 'true'
+    runs-on: ubuntu-24.04
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Install Node.js 24.x
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24.x
+
+    - name: Authenticate to private dependency repos
+      env:
+        TOKEN: ${{ secrets.HDS_CI_TOKEN }}
+      run: |
+        git config --global url."https://$TOKEN@github.com/".insteadOf "https://github.com/"
+        git config --global --add url."https://$TOKEN@github.com/".insteadOf "ssh://git@github.com/"
+        git config --global --add url."https://$TOKEN@github.com/".insteadOf "git@github.com:"
+
+    - name: Install dependencies
+      run: npm install
+
+    - name: Install test app dependencies
+      run: npm --prefix src-test-app ci
+
+    - name: Build test app
+      run: npm run build:app
 
   consumer-typecheck:
     needs: consumer-guard
