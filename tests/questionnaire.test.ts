@@ -88,12 +88,30 @@ describe('fetchCandidatesForQuestion', () => {
     });
   });
 
-  it('omits streams param when baseStreams is empty', async () => {
+  it('omits streams param when baseStreams is empty and the item stream is unknown', async () => {
     const conn = mockConnection([[]]);
     await fetchCandidatesForQuestion(
-      conn, weightQuestion, [], NOW, 100, () => 'body-weight/kg'
+      conn, weightQuestion, [], NOW, 100, () => 'body-weight/kg', () => null
     );
     expect(conn.calls[0].streams).toBeUndefined();
+  });
+
+  it('scopes to the item stream when no baseStreams are given (B-2026-12-16-4)', async () => {
+    for (const base of [undefined, []]) {
+      const conn = mockConnection([[]]);
+      await fetchCandidatesForQuestion(
+        conn, weightQuestion, base, NOW, 100, () => 'note/txt', () => 'lifestyle-work'
+      );
+      expect(conn.calls[0].streams).toEqual(['lifestyle-work']);
+    }
+  });
+
+  it('baseStreams win over the item stream', async () => {
+    const conn = mockConnection([[]]);
+    await fetchCandidatesForQuestion(
+      conn, weightQuestion, ['ctx-a'], NOW, 100, () => 'note/txt', () => 'lifestyle-work'
+    );
+    expect(conn.calls[0].streams).toEqual(['ctx-a']);
   });
 
   it('latest scope sets limit 1', async () => {
