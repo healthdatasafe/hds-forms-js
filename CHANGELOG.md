@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Security (Dependabot)
+
+- Dev dependencies, lockfile only: `sort-package-json` (under `source-licenser`) now takes `globby` 11.1.0 through an
+  `overrides` entry (was 10.0.0, which pulled `glob` 7.2.3, GHSA-c6wh-w8c3-cv3g, no patched 7.x); `minimatch`
+  11.0.13 (was a nested 11.0.9 under typescript-eslint, GHSA-3924-r96c-gp9w); `engine.io-client` 6.6.9 so its `ws` is
+  8.23.2 (was 8.21.3, GHSA-37g9-w4hg-h9qr); `semver` 7.8.6 (was 7.7.4, GHSA-rfgr-cjwv-66j6).
+- Test app (`src-test-app`), lockfile only: `engine.io-client` 6.6.9 so its `ws` is 8.23.2 (was 8.21.3,
+  GHSA-37g9-w4hg-h9qr); `@tailwindcss/typography` (under hds-style) takes `postcss-selector-parser` 6.1.6 through an
+  `overrides` entry (was 6.0.10, pinned exactly by typography 0.5.20, GHSA-rj75-hqrm-r3gf).
+
 ### Fixed (found while fixing B-2026-12-15-3)
 
 - `ChartReview`: **a sticker refused for good leaves the row's sticker strip** (as hds-reader-ui `ChartCheck`'s
