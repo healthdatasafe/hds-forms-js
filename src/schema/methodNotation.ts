@@ -27,13 +27,19 @@ export interface NotationAnnotationLike {
   values: Array<{ value: string; label?: any }>;
 }
 
-/** Whether an annotation applies to a record with this mucus code (`notFor`); none applies to a record without one. */
-export function annotationAppliesTo (annotation: NotationAnnotationLike, mucus: string | undefined): boolean {
-  return mucus != null && !(Array.isArray(annotation.notFor) && annotation.notFor.includes(mucus));
-}
-
 /** Picked annotation values, by annotation id. */
 export type AnnotationPicks = Record<string, string>;
+
+/**
+ * Whether an annotation applies to a record with this mucus code (`notFor`); none applies to a record without one.
+ * `notFor` is an entry rule: a value the record already carried when it was opened (`kept`: a stored record, a Reader
+ * draft "0 X3") and that is still picked applies on any code, so opening and saving never drops it.
+ */
+export function annotationAppliesTo (annotation: NotationAnnotationLike, mucus: string | undefined, picks?: AnnotationPicks, kept?: AnnotationPicks): boolean {
+  if (mucus == null) return false;
+  if (!(Array.isArray(annotation.notFor) && annotation.notFor.includes(mucus))) return true;
+  return kept?.[annotation.id] != null && picks?.[annotation.id] === kept[annotation.id];
+}
 
 /** A bleeding letter (hds-feminine-cycle-ui `BleedingNotationEntry`). */
 export interface BleedingEntryLike {
@@ -232,13 +238,14 @@ export function buildNotation ({ methodDef, rep, itemKeys, current, dayContext }
 /**
  * Whether the record is complete and how it is written: a resolved candidate, plus every required annotation that
  * applies to its code ("L 6C X2"). Annotations of a record without a code (a bleeding letter alone) or of a code in
- * their `notFor` (Creighton `0`) are left out, even when picked.
+ * their `notFor` (Creighton `0`) are left out, even when picked, unless the record carried that value when opened
+ * (`kept`: "0 X3" stays "0 X3").
  */
-export function recordOf (model: NotationModel, resolved: { payload: NotationPayload } | null, picks: AnnotationPicks): { valid: boolean; text?: string; annotations?: AnnotationPicks } {
+export function recordOf (model: NotationModel, resolved: { payload: NotationPayload } | null, picks: AnnotationPicks, kept?: AnnotationPicks): { valid: boolean; text?: string; annotations?: AnnotationPicks } {
   if (!resolved) return { valid: false };
   const mucus = resolved.payload.mucus;
   if (mucus == null) return { valid: true, text: resolved.payload.text };
-  const applying = model.annotations.filter(a => annotationAppliesTo(a, mucus));
+  const applying = model.annotations.filter(a => annotationAppliesTo(a, mucus, picks, kept));
   const annotations: AnnotationPicks = {};
   for (const a of applying) {
     const v = picks[a.id];

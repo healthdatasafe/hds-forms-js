@@ -21,12 +21,14 @@ function ConvertibleNotation ({ model, current, stored, disabled, onPick }: { mo
     const c = current != null ? candidateOf(model, String(current), undefined) : null;
     return c ? selectionOf(c, model.rows) : {};
   });
-  const [annotations, setAnnotations] = useState<AnnotationPicks>(() => storedAnnotations(model, stored));
+  // the annotations the record carried when opened: kept on a `notFor` code ("0 X3")
+  const [kept] = useState<AnnotationPicks>(() => storedAnnotations(model, stored));
+  const [annotations, setAnnotations] = useState<AnnotationPicks>(kept);
   const pick = (next: Selection, nextAnnotations: AnnotationPicks) => {
     setSelection(next);
     setAnnotations(nextAnnotations);
     const resolved = resolve(model.candidates, model.rows, next);
-    const record = recordOf(model, resolved, nextAnnotations);
+    const record = recordOf(model, resolved, nextAnnotations, kept);
     if (record.valid) onPick(resolved!.payload.mucus, record.annotations);
     else onPick(undefined);
   };
@@ -37,6 +39,7 @@ function ConvertibleNotation ({ model, current, stored, disabled, onPick }: { mo
       onSelectionChange={s => pick(s, annotations)}
       annotations={annotations}
       onAnnotationsChange={a => pick(selection, a)}
+      keptAnnotations={kept}
       disabled={disabled}
     />
   );

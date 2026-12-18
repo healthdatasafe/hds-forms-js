@@ -267,6 +267,27 @@ describe('MethodNotationPicker', () => {
     expect(shown(el, 'frequency')).toEqual(['X1', 'X2', 'X3', 'AD']);
     expect(el.querySelector('[data-hds-notation-record]')!.getAttribute('data-hds-notation-record')).toBe('incomplete');
   });
+
+  it('[MNP-KEEP] a record opened as "0 X3" (a Reader draft) keeps its frequency: shown, saved; released, the row hides', async () => {
+    settings[CERVICAL_FLUID_METHOD_KEY] = 'creighton';
+    const calls: any[] = [];
+    const values = { [MUCUS]: { vectors: {}, source: { key: 'creighton', sourceData: '0', annotations: { frequency: 'X3' } } } };
+    const el = await mount(<Star itemKeys={[MUCUS, BLEEDING]} values={values} onChange={(p, s) => calls.push([p, s])} />);
+    expect(button(el, 'number', '0').getAttribute('aria-pressed')).toBe('true');
+    expect(shown(el, 'frequency')).toEqual(['X3']);
+    expect(button(el, 'frequency', 'X3').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('[data-hds-notation-record]')!.textContent).toContain('0 X3');
+    await tap(el, 'bleeding', 'L');
+    expect(calls.at(-1)).toEqual([
+      { [MUCUS]: { vectors: { v: 1 }, source: { key: 'creighton', sourceData: '0', annotations: { frequency: 'X3' } } }, [BLEEDING]: 0.35, [BROWN]: undefined },
+      { empty: false, valid: true, text: 'L 0 X3' }
+    ]);
+    // released: the entry rule applies again, nothing to pick back
+    await tap(el, 'frequency', 'X3');
+    expect(row(el, 'frequency')).toBeNull();
+    expect(calls.at(-1)[1]).toEqual({ empty: false, valid: true, text: 'L 0' });
+    expect(calls.at(-1)[0][MUCUS].source.annotations).toBeUndefined();
+  });
 });
 
 describe('Convertible with a method that has notation', () => {
@@ -299,6 +320,14 @@ describe('Convertible with a method that has notation', () => {
       expect(button(el, r, v).getAttribute('aria-pressed'), v).toBe('true');
     }
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('[MNP-KEEP] a stored "0 X3" opens with its frequency picked', async () => {
+    settings[CERVICAL_FLUID_METHOD_KEY] = 'creighton';
+    const value = { vectors: {}, source: { key: 'creighton', sourceData: '0', annotations: { frequency: 'X3' } } };
+    const el = await mount(<Convertible label='Mucus' value={value} onChange={() => {}} converterEngine={converterEngine} itemKey={MUCUS} />);
+    expect(button(el, 'number', '0').getAttribute('aria-pressed')).toBe('true');
+    expect(button(el, 'frequency', 'X3').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('a method without notation (FEMM) keeps the stamp grid', async () => {

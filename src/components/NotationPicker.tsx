@@ -22,6 +22,8 @@ export interface NotationPickerProps {
   /** Picked annotation values (Creighton frequency), by annotation id. */
   annotations?: AnnotationPicks;
   onAnnotationsChange?: (annotations: AnnotationPicks) => void;
+  /** The annotation values the record carried when opened: kept and shown even on a `notFor` code ("0 X3"). */
+  keptAnnotations?: AnnotationPicks;
   disabled?: boolean;
 }
 
@@ -40,9 +42,9 @@ const choiceClass = (pressed: boolean, disabled?: boolean) => `flex min-h-11 min
  * Generic: everything shown comes from `model` (`buildNotation`). Stable hooks for styling:
  * `data-hds-notation-row`, `data-hds-notation-choice`, `data-hds-notation-record`.
  */
-export function NotationPicker ({ model, selection, onSelectionChange, annotations = {}, onAnnotationsChange, disabled }: NotationPickerProps) {
+export function NotationPicker ({ model, selection, onSelectionChange, annotations = {}, onAnnotationsChange, keptAnnotations, disabled }: NotationPickerProps) {
   const resolved = resolve(model.candidates, model.rows, selection);
-  const record = recordOf(model, resolved, annotations);
+  const record = recordOf(model, resolved, annotations, keptAnnotations);
   const empty = Object.keys(selection).length === 0 && Object.keys(annotations).length === 0;
   const stillPossible = compatible(model.candidates, selection);
 
@@ -83,8 +85,9 @@ export function NotationPicker ({ model, selection, onSelectionChange, annotatio
         );
       })}
       {model.annotations.map(a => {
-        // Shown while the record can still have a code the annotation applies to (not a letter alone, not `notFor`).
-        if (!stillPossible.some(c => annotationAppliesTo(a, c.payload.mucus))) return null;
+        // Shown while the record can still have a code the annotation applies to (not a letter alone, not `notFor`
+        // unless the record carried the value when opened).
+        if (!stillPossible.some(c => annotationAppliesTo(a, c.payload.mucus, annotations, keptAnnotations))) return null;
         const rowLabel = tx(a.label) || a.id;
         return (
           <div key={a.id} role='group' aria-label={rowLabel} data-hds-notation-row={a.id} className='flex flex-wrap items-center gap-2'>
