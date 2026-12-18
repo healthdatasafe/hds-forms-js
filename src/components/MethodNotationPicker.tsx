@@ -79,6 +79,8 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
 
   const [selection, setSelection] = useState<Selection | null>(null);
   const [annotations, setAnnotations] = useState<AnnotationPicks>({});
+  // the annotations the record carried when opened: kept on a `notFor` code ("0 X3" read by the Reader)
+  const [kept, setKept] = useState<AnnotationPicks>({});
   // A stored record the picker does not offer (B-2026-11-23-10: H or M bleeding with a mucus code, saved before the
   // picker): shown as recorded, nothing picked, so she sees it and picks again.
   const [recorded, setRecorded] = useState<string | null>(null);
@@ -86,7 +88,11 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
   if (selection == null && model && seed) {
     const c = candidateOf(model, seed.mucus, seed.bleeding);
     setSelection(c ? selectionOf(c, model.rows) : {});
-    if (c?.payload.mucus != null && model.mucusItemKey) setAnnotations(storedAnnotations(model, values[model.mucusItemKey]));
+    if (c?.payload.mucus != null && model.mucusItemKey) {
+      const stored = storedAnnotations(model, values[model.mucusItemKey]);
+      setAnnotations(stored);
+      setKept(stored);
+    }
     if (!c && (seed.mucus != null || seed.bleeding != null)) {
       const stored = seed.mucus != null && model.mucusItemKey ? storedAnnotations(model, values[model.mucusItemKey]) : {};
       setRecorded([seed.bleeding, seed.mucus, ...model.annotations.map(a => stored[a.id])].filter(Boolean).join(' '));
@@ -99,7 +105,7 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
     setSelection(next);
     setAnnotations(nextAnnotations);
     const resolved = resolve(model.candidates, model.rows, next);
-    const record = recordOf(model, resolved, nextAnnotations);
+    const record = recordOf(model, resolved, nextAnnotations, kept);
     const state: NotationState = {
       empty: Object.keys(next).length === 0 && Object.keys(nextAnnotations).length === 0,
       valid: record.valid,
@@ -129,6 +135,7 @@ export function MethodNotationPicker ({ notation, values, onChange, dayContext, 
       onSelectionChange={s => pick(s, annotations)}
       annotations={annotations}
       onAnnotationsChange={a => pick(selection, a)}
+      keptAnnotations={kept}
       disabled={disabled}
     />
   );

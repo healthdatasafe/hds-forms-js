@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.99.1] - 2026-12-18
+
+### Fixed
+
+- **Creighton: a record opened as "0 X3" keeps its frequency** (Easy-monitor report, 2026-12-18): the frequency's
+  `notFor: ['0']` (cervical-fluid converter v2, practitioner Q1) hid the frequency row on `0` and `recordOf` dropped the
+  value, so a Reader draft "0 X3" lost X3 when validated. `notFor` stays an entry rule, as perki decided: a frequency picked
+  by hand is still neither asked nor stored on `0`, but a value the record carried when it was opened (stored, or a draft)
+  is shown picked and saved; released, the row hides as before. `MethodNotationPicker` and `Convertible` pass the values
+  they open with. Tests `[MNP-KEEP]` in `tests/methodNotationPicker.test.tsx`.
+- Patch, not minor: the only API addition is the optional `keptAnnotations` prop of `NotationPicker` (and an optional
+  `kept` argument of `annotationAppliesTo` / `recordOf`), which only wires this fix.
+
 ## [0.99.0] - 2026-12-18
 
 ### Fixed
