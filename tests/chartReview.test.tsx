@@ -1243,15 +1243,16 @@ describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the ph
     expect(skipped.rows[0].length).toBeUndefined();
   });
 
-  it('[NV-2] the chart: the day shows "Not visible on the photo", is no button and no day to check; the row confirm leaves it out', async () => {
+  it('[NV-2] the chart: the day shows "Not visible on the photo", a button (0.99.0) but no day to check; the row confirm leaves it out', async () => {
     const a = actions();
     await render(review(a));
     const cells = container.querySelectorAll('td[data-draft="not-visible"]');
     expect(cells).toHaveLength(2);
     expect(cells[0].textContent).toContain('Not visible on the photo');
-    expect(cells[0].querySelector('button')).toBeNull();
-    expect(dayButton(0, 4)).toBeNull();
+    expect(cells[0].querySelector('button.hdsfc-act')).not.toBeNull();
+    expect(dayButton(0, 4)).not.toBeNull();
     expect(dayButton(0, 3)).not.toBeNull();
+    expect(container.querySelector('.hdsfc-next')!.textContent).toBe('Next to check (3 left)');
     await click(container.querySelector('[data-chart-row-confirm]'));
     await click(container.querySelector('[data-chart-row-check] button'));
     expect(a.confirm).toHaveBeenCalledWith(['a1', 'a2', 'a3'], expect.any(Number));
@@ -1273,6 +1274,27 @@ describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the ph
     await click(button('Skip', d));
     expect(a.dismiss).toHaveBeenCalledWith(['nv4'], 'skip', expect.any(Number));
     expect(a.confirm).not.toHaveBeenCalled();
+  });
+
+  it('[NV-6] B-2026-12-18-7: a click on its day in the chart opens Enter this day or Skip; Next goes past it', async () => {
+    const a = actions();
+    const onEnterDay = vi.fn();
+    const onSelect = vi.fn();
+    await render(review(a, { onEnterDay, onSelect }));
+    await click(dayButton(0, 4));
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ cycleId: ROW, day: 4, notVisibleIds: ['nv4'] }));
+    const d = detail()!;
+    expect(d.querySelector('[data-chart-not-visible]')!.textContent).toBe('Row 1, box 4: not visible on the photo');
+    expect(buttons(d.querySelector('[data-chart-not-visible-answers]')!).map((b) => b.textContent?.trim())).toEqual(['Enter this day', 'Skip']);
+    expect(button('Confirm', d)).toBeNull();
+    await click(button('Enter this day', d));
+    expect(onEnterDay).toHaveBeenCalledWith({ date: '2026-01-08', candidateIds: ['nv4'] });
+    await click(button('Skip', d));
+    expect(a.dismiss).toHaveBeenCalledWith(['nv4'], 'skip', expect.any(Number));
+    // never a day to check: "Next to check" from day 1 goes to day 2, never to 4 or 5
+    await click(dayButton(0, 1));
+    await click(container.querySelector('.hdsfc-next'));
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ day: 2 }));
   });
 
   it('[NV-4] in no count and no step: not a value, not "not read", not kept aside; said on its own line', async () => {

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.99.0] - 2026-12-18
+
+### Fixed
+
+- **ChartReview: a box outside the photo can be opened from the chart** (B-2026-12-18-7): with hds-feminine-cycle-ui
+  0.27.0 its day was never a button, so its "Enter this day" / Skip card (0.96.0) was reachable only when the host
+  selected the day. hds-feminine-cycle-ui is now 0.28.0 (peer `>=0.28.0`): a tap on the day selects it (`onSelect`
+  with its `notVisibleIds`) and shows Enter this day or Skip. Still never a day to check: not counted nor visited by
+  "Next to check". No change in ChartReview itself. Tests `[NV-2]`, `[NV-6]` in `tests/chartReview.test.tsx`.
+  **For partners:** take hds-feminine-cycle-ui 0.28.0 with this version.
+
 ## [0.98.0] - 2026-12-16
 
 ### Changed: a composite follows its eventType's `dependencies` (data-model 4.92.0 `nutrition/regimen-v1`)
