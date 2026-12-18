@@ -209,11 +209,12 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
    * `last`: the row's last box with a value, whatever its state, so a row is drawn to its end (B-2026-11-27-35); `start`:
    * the day of box 1 from a dated value; `undated`: a value of it waits for the row's day (4.66.0)
    */
-  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; last: number; boxes: Map<number, Box>; start: string | null; undated: boolean }
+  interface Row { key: string; attachmentId: string | null; page: number | null; row: number; order: number; last: number; reach: number; boxes: Map<number, Box>; start: string | null; undated: boolean }
   const rows = new Map<string, Row>();
   const attachments: string[] = [];
 
-  const rowOf = (pv: ProposedValueView): Row | null => {
+  /** `reachOnly`: the box only draws the row on to it (`reach`), never its last box nor its day (0.100.0) */
+  const rowOf = (pv: ProposedValueView, reachOnly = false): Row | null => {
     const c = pv.item.content;
     const rowKey = gridRowKey(c);
     const column = c.grid?.column;
@@ -222,8 +223,12 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     if (row == null) {
       const attachmentId = typeof c.anchor?.attachmentId === 'string' ? c.anchor.attachmentId : null;
       if (!attachments.includes(attachmentId ?? '')) attachments.push(attachmentId ?? '');
-      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), last: 0, boxes: new Map(), start: null, undated: false };
+      row = { key: rowKey, attachmentId, page: typeof c.anchor?.page === 'number' ? c.anchor.page : null, row: c.grid.row, order: attachments.indexOf(attachmentId ?? ''), last: 0, reach: 0, boxes: new Map(), start: null, undated: false };
       rows.set(rowKey, row);
+    }
+    if (reachOnly) {
+      row.reach = Math.max(row.reach, column);
+      return row;
     }
     row.last = Math.max(row.last, column);
     if (pv.state !== 'replaced') {
@@ -254,9 +259,11 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const c = pv.item.content;
     if (c.grid == null || twins.has(pv.candidateId)) continue;
     // 0.96.0 (4.93.0): a box outside the photo is no box of its row: drawn (`not-visible`) only while she has not answered
-    // it, and once answered it neither draws the row on to it nor dates it
+    // it, and it never dates the row. 0.100.0 (B-2026-12-18-8): once answered (entered, skipped) it still draws the row on to
+    // it, up to the day before the next row, so the day she entered or skipped stays on the chart
     if (notVisible(c)) {
       if (pv.state === 'open') boxOf(pv)?.ref.notVisibleIds.push(pv.candidateId);
+      else rowOf(pv, true);
       continue;
     }
     // a day she answered already (in her record, set aside, asked for) is not drawn as a draft, but the row goes on to
@@ -291,12 +298,24 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
 
   const questions = conv.questions.filter((q) => q.code === cmcConversation.QUESTION_CODES.WHICH_ROW_DATE);
   const sorted = [...rows.values()].sort((a, b) => a.order - b.order || (a.page ?? 0) - (b.page ?? 0) || a.row - b.row);
-  const out: ConversationChartDraft['rows'] = sorted.map((row) => {
-    const q = questions.find((x) => gridRowKey(x.item.content) === row.key) ?? null;
+  const startOf = (row: Row): string | null => {
     const g = gridRows.get(row.key) ?? null;
     // her day counts only while the contact kept it (`checking`, `dated`): never a day handed back
     const answered = g?.day != null && (g.state === 'checking' || g.state === 'dated') ? addDays(g.day, 1 - (g.askedColumn ?? 1)) : null;
-    const startDate = row.start ?? (row.undated ? null : answered);
+    return row.start ?? (row.undated ? null : answered);
+  };
+  // an answered box outside the photo draws its row on to it, never past the day before the next row of the same page
+  const lengthOf = (row: Row, i: number, startDate: string | null): number => {
+    if (row.reach <= row.last) return row.last;
+    const next = sorted[i + 1];
+    const nextStart = next != null && next.attachmentId === row.attachmentId && next.page === row.page ? startOf(next) : null;
+    const gap = startDate != null && nextStart != null ? Math.round((Date.parse(nextStart) - Date.parse(startDate)) / 86400000) : null;
+    return Math.max(row.last, gap != null && gap > 0 ? Math.min(row.reach, gap) : row.reach);
+  };
+  const out: ConversationChartDraft['rows'] = sorted.map((row, i) => {
+    const q = questions.find((x) => gridRowKey(x.item.content) === row.key) ?? null;
+    const g = gridRows.get(row.key) ?? null;
+    const startDate = startOf(row);
     const ref: ChartRowRef = {
       questionId: q?.item.id ?? null,
       anchor: q != null ? anchorOn<ChartAnchor>(q.item.content.context?.anchor, conv.about) : null,
@@ -324,7 +343,8 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     const box: ChartDraftRowBox | null = typeof conv.about === 'string' && conv.about !== '' && row.attachmentId != null && row.page != null
       ? { eventId: conv.about, attachmentId: row.attachmentId, page: row.page, row: row.row }
       : null;
-    return { id: row.key, ...(startDate != null ? { startDate } : {}), ...(row.last > lastDraft ? { length: row.last } : {}), ref, ...(box != null ? { box } : {}), days: draftDays };
+    const length = lengthOf(row, i, startDate);
+    return { id: row.key, ...(startDate != null ? { startDate } : {}), ...(length > lastDraft ? { length } : {}), ref, ...(box != null ? { box } : {}), days: draftDays };
   });
   return { rows: out, days };
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.100.0] - 2026-12-18
+
+### Fixed
+
+- **chartDraftOf: an answered box outside the photo keeps its row's length** (B-2026-12-18-8): since 0.96.0 a
+  not-visible box, once entered or skipped, no longer drew its row on to it, so the row ended at its last other box
+  (row 1 "28 days" became "26 days") and the day she entered or skipped vanished from the chart and the photo. It now
+  draws the row on to it (`length`), never past the day before the next dated row of the same page, and still never
+  dates the row nor is drawn as a draft day. Seen in hds-reader-ui's ChartCheck and in ChartReview. Tests `[NV-1]`,
+  `[NV-7]` in `tests/chartReview.test.tsx`.
+
 ## [0.99.1] - 2026-12-18
 
 ### Fixed
