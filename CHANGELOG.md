@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.101.0] - 2026-12-21
+
+### Added
+
+- **chartDraftOf `entered`, `handOver.entered`: a box typed and sent is drawn with what was sent** (B-2026-12-21-4): a
+  box with no proposal (not read, an ask, outside the photo) that a professional entered by hand and sent was drawn empty
+  ("Nothing recorded"), its value living only in the `add` on her corr- child. The host now passes those adds by
+  candidate (hds-lib 2.138.0 `handOver.sentEntries`) as `handOver.entered` (ChartReview, `ConversationActions`) or
+  `chartDraftOf(conv, { entered })`; the box's day is drawn with them as a sent value. Without it, as before. Test
+  `[NV-8]` in `tests/chartReview.test.tsx`.
+
 ## [0.100.0] - 2026-12-18
 
 ### Fixed
