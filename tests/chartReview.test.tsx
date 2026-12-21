@@ -1260,6 +1260,26 @@ describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the ph
     expect(next.rows[0].days.map((d) => d.day)).toEqual([1, 2, 3]);
   });
 
+  it('[NV-8] B-2026-12-21-4: entered and sent (hds-lib sentEntries), its day is drawn with what was sent, openable', async () => {
+    const base = chart();
+    const items = [...base, answer(base[5], 'skip', { candidateIds: ['nv4'], basis: 'handed-over-corrected' })];
+    const add = { id: 'corr-4', streamIds: ['corr-x'], time: timeOf(4), content: { kind: 'add', itemKey: 'body-vulva-bleeding', corrected: { type: 'ratio/proportion', content: 0.5 } } };
+    const entered = new Map([['nv4', [add]]]);
+    const draft = conv.chartDraftOf(of(items), { entered });
+    const day4 = draft.rows[0].days.find((d) => d.day === 4)!;
+    expect(day4.state).toBe('draft');
+    expect(day4.events).toEqual([expect.objectContaining({ id: 'corr-4', type: 'ratio/proportion', content: 0.5, time: timeOf(4) })]);
+    expect(draft.days.get(ROW)!.get(4)).toMatchObject({ candidateIds: ['nv4'], notVisibleIds: [] });
+    // without it, as 0.100.0: no day 4, the row still goes on to it
+    expect(conv.chartDraftOf(of(items)).rows[0].days.map((d) => d.day)).toEqual([1, 2, 3, 5]);
+    // in the chart, through handOver: day 4 shows what was sent, as any day sent (no longer hatched, nothing to do)
+    await render(review({ ...actions(), handOver: { name: 'Ana', sent: new Set(['nv4']), entered } }, {}, items));
+    const cells = [...container.querySelectorAll('.hdsfc-cycle')[0].querySelectorAll('td')];
+    expect(cells[3].getAttribute('data-draft')).toBe('draft');
+    expect(cells[3].textContent).toContain('Day 4');
+    expect(container.querySelectorAll('td[data-draft="not-visible"]')).toHaveLength(1);
+  });
+
   it('[NV-2] the chart: the day shows "Not visible on the photo", a button (0.99.0) but no day to check; the row confirm leaves it out', async () => {
     const a = actions();
     await render(review(a));

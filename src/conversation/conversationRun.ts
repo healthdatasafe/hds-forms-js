@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { corrections } from 'hds-lib';
-import type { cmcConversation, ValueCorrection } from 'hds-lib';
+import type { cmcConversation, CorrectionLike, ValueCorrection } from 'hds-lib';
 import { tx } from './labels';
 import type { ConversationTextKey } from './conversationTexts';
 import type { QuestionAnswer } from './QuestionCard';
@@ -78,7 +78,7 @@ export interface ConversationActions {
    * `sentCandidates`). `ChartReview` then says "Send to {name}", offers no "Replace with the chart's", and marks what was
    * sent. Absent: her own document.
    */
-  handOver?: { name: string; sent?: ReadonlySet<string> };
+  handOver?: { name: string; sent?: ReadonlySet<string>; /** 0.101.0 (B-2026-12-21-4): hds-lib `sentEntries`, drawn on the chart */ entered?: ReadonlyMap<string, readonly CorrectionLike[]> };
 }
 
 /** Whether these actions hand values over to a person (D70) rather than writing them on this account */

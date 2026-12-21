@@ -1,5 +1,5 @@
 import { cmcConversation, getHDSModel } from 'hds-lib';
-import type { DocumentConversation, ProposedValueView } from 'hds-lib';
+import type { CorrectionLike, DocumentConversation, ProposedValueView } from 'hds-lib';
 import type { ChartDraftRow, DraftState } from 'hds-feminine-cycle-ui';
 import { boxKey, gridRowKey, notRead, notVisible } from './labels';
 import { anchorOn, undatedTwinsOf } from './rowBlock';
@@ -91,6 +91,12 @@ export interface ChartDraftOptions {
   written?: (eventId: string) => { type: string; content?: unknown } | null | undefined;
   /** 0.75.0 (D70): values a professional sent to her (answered `skip` on its side), drawn as values, no longer open */
   sent?: ReadonlySet<string>;
+  /**
+   * 0.101.0 (B-2026-12-21-4): what a professional typed and sent for a box with no proposal (not read, an ask, outside the
+   * photo), by candidate: the `add`s on her corr- child (hds-lib `sentEntries`). Drawn on the box's day as sent values, so
+   * the day shows them and can be opened; without it such a day is drawn empty.
+   */
+  entered?: ReadonlyMap<string, readonly CorrectionLike[]>;
   /** 0.77.0: today in her zone, `YYYY-MM-DD`, for the rows' `suggestedDay`. Default: today on this device */
   today?: string;
   /** 0.77.0: the day of column 1 the host was given for the chart (`YYYY-MM-DD`), pre-filled in the first asked row */
@@ -253,6 +259,25 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     return box;
   };
 
+  // 0.101.0 (B-2026-12-21-4): a box typed and sent (no proposal) drawn with what was sent; false when nothing was
+  const drawEntered = (pv: ProposedValueView): boolean => {
+    const adds = (opts.entered?.get(pv.candidateId) ?? []).filter((a) => typeof a.content?.itemKey === 'string' && typeof a.content?.corrected?.type === 'string');
+    if (adds.length === 0) return false;
+    const box = boxOf(pv);
+    if (box == null) return false;
+    box.ref.candidateIds.push(pv.candidateId);
+    adds.forEach((a, i) => {
+      box.events.push({
+        id: a.id ?? `${pv.candidateId}:entered:${i}`,
+        streamIds: [streamOf(a.content.itemKey)],
+        type: a.content.corrected.type,
+        content: a.content.corrected.content,
+        ...(typeof a.time === 'number' ? { time: a.time } : {})
+      });
+    });
+    return true;
+  };
+
   // 0.87.1: a box re-proposed on its day keeps no undated twin on the chart
   const twins = undatedTwinsOf(conv);
   for (const pv of conv.proposedValues) {
@@ -263,14 +288,14 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
     // it, up to the day before the next row, so the day she entered or skipped stays on the chart
     if (notVisible(c)) {
       if (pv.state === 'open') boxOf(pv)?.ref.notVisibleIds.push(pv.candidateId);
-      else rowOf(pv, true);
+      else if (!drawEntered(pv)) rowOf(pv, true);
       continue;
     }
     // a day she answered already (in her record, set aside, asked for) is not drawn as a draft, but the row goes on to
     // it: her records on that day are drawn there
     rowOf(pv);
     if (notRead(c)) {
-      if (pv.state !== 'open') continue;
+      if (pv.state !== 'open') { drawEntered(pv); continue; }
       boxOf(pv)?.ref.notReadIds.push(pv.candidateId);
       continue;
     }
@@ -280,6 +305,7 @@ export function chartDraftOf (conv: DocumentConversation, opts: ChartDraftOption
       continue;
     }
     const p = c.proposal;
+    if (p == null && pv.state !== 'open' && drawEntered(pv)) continue;
     if (!(DRAWN.has(pv.state) || (pv.state === 'skipped' && opts.sent?.has(pv.candidateId) === true)) || p == null || typeof p.itemKey !== 'string' || typeof p.type !== 'string') continue;
     const box = boxOf(pv);
     if (box == null) continue;

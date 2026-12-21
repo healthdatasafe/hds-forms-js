@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { buildCycleChart, canChart, CycleChart, daysToCheck, INTERCOURSE_ITEM, nextToCheck, registry } from 'hds-feminine-cycle-ui';
 import type { ChartCycle, ChartDay, ChartEvent, CycleChartModel } from 'hds-feminine-cycle-ui';
 import { cmcConversation } from 'hds-lib';
-import type { DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
+import type { CorrectionLike, DocumentConversation, ProposedValueView, QuestionView } from 'hds-lib';
 import { AnchoredDocumentView, type AnchoredDocumentSource } from './AnchoredDocumentView';
 import { AskCard } from './AskCard';
 import type { PdfJsLike } from './pdfjs';
@@ -213,7 +213,7 @@ export function ChartReview ({
 
   const byId = new Map<string, ChartEvent>(recorded.flatMap((e) => (typeof e.id === 'string' ? [[e.id, e] as [string, ChartEvent]] : [])));
   const todayIs = today ?? localToday();
-  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null, today: todayIs, firstDay, ...(handOver?.sent != null ? { sent: handOver.sent } : {}) });
+  const draft = chartDraftOf(conversation, { streamOf, written: (id) => byId.get(id) ?? null, today: todayIs, firstDay, ...(handOver?.sent != null ? { sent: handOver.sent } : {}), ...(handOver?.entered != null ? { entered: handOver.entered } : {}) });
   if (draft.rows.length === 0) return null;
   const pvs = new Map<string, ProposedValueView>(conversation.proposedValues.map((pv) => [pv.candidateId, pv]));
   const pages = new Set(draft.rows.map((r) => (r.ref as ChartRowRef).page));
@@ -776,7 +776,7 @@ interface DayDetailProps {
   onPrevious: () => void;
   onNext: () => void;
   /** D70: the person the values are sent to, and those already sent */
-  handOver?: { name: string; sent?: ReadonlySet<string> } | null;
+  handOver?: { name: string; sent?: ReadonlySet<string>; entered?: ReadonlyMap<string, readonly CorrectionLike[]> } | null;
   /** 0.76.0 (D80): false draws no crop of the box */
   showCrop?: boolean;
   /** 0.77.0: the row's day is asked in the row */
