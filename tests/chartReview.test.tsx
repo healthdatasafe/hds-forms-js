@@ -1231,7 +1231,7 @@ describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the ph
   );
   const labels = () => import('../src/conversation/labels');
 
-  it('[NV-1] chartDraftOf: its day is not-visible, in notVisibleIds only; once skipped it is no longer drawn, nor draws the row to it', () => {
+  it('[NV-1] chartDraftOf: its day is not-visible, in notVisibleIds only; once skipped it is no longer drawn, but the row goes on to it (0.100.0)', () => {
     const draft = conv.chartDraftOf(of(chart()));
     const days = draft.rows[0].days;
     expect(days.map((d) => [d.day, d.state])).toEqual([[1, 'draft'], [2, 'draft'], [3, 'draft'], [4, 'not-visible'], [5, 'not-visible']]);
@@ -1240,7 +1240,24 @@ describe('[NV] 0.96.0 (data-model 4.93.0, B-2026-12-15-11): a box outside the ph
     const base = chart();
     const skipped = conv.chartDraftOf(of([...base, answer(base[6], 'skip', { candidateIds: ['nv5'] })]));
     expect(skipped.rows[0].days.map((d) => d.day)).toEqual([1, 2, 3, 4]);
-    expect(skipped.rows[0].length).toBeUndefined();
+    // B-2026-12-18-8: the row keeps its length, so the day she skipped stays drawn ("Nothing recorded")
+    expect(skipped.rows[0].length).toBe(5);
+    expect(skipped.rows[0].startDate).toBe('2026-01-05');
+  });
+
+  it('[NV-7] B-2026-12-18-8: both answered (entered, skipped), the row keeps its length, never past the day before the next row', () => {
+    const base = chart();
+    const both = [...base, answer(base[5], 'skip', { candidateIds: ['nv4'], basis: 'handed-over-corrected' }), answer(base[6], 'skip', { candidateIds: ['nv5'] })];
+    const draft = conv.chartDraftOf(of(both));
+    expect(draft.rows[0].days.map((d) => d.day)).toEqual([1, 2, 3]);
+    expect(draft.rows[0].length).toBe(5);
+    expect(draft.days.get(ROW)!.get(4)).toBeUndefined();
+    // row 2 starts 2026-01-08 (row 1's day 4): row 1 ends on day 3, its answered boxes 4 and 5 lie on row 2's days
+    const q2 = rowQ(2);
+    const next = conv.chartDraftOf(of([...both, q2, dayAnswer(q2, '2026-01-08'), notVisible('m1', 2, 1)]));
+    expect(next.rows.map((r) => r.startDate)).toEqual(['2026-01-05', '2026-01-08']);
+    expect(next.rows[0].length).toBeUndefined();
+    expect(next.rows[0].days.map((d) => d.day)).toEqual([1, 2, 3]);
   });
 
   it('[NV-2] the chart: the day shows "Not visible on the photo", a button (0.99.0) but no day to check; the row confirm leaves it out', async () => {
