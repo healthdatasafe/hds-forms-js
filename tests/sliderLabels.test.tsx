@@ -25,8 +25,13 @@ const item: any = {
 describe('[SLO] slider anchor overrides', () => {
   it('[SLO1] mergeSliderLabels: the override wins per anchor, the rest is kept', () => {
     const merged = mergeSliderLabels(item.slider.labels, { 0: { label: { en: 'The worst health you can imagine' } } });
-    expect(merged?.[0]).toEqual({ label: { en: 'The worst health you can imagine' }, description: { en: 'Very poor health' } });
+    // a rewritten anchor label drops the item's description (it described another text)
+    expect(merged?.[0]).toEqual({ label: { en: 'The worst health you can imagine' } });
     expect(merged?.[1]).toEqual(item.slider.labels[1]);
+    const withDesc = mergeSliderLabels(item.slider.labels, { 0: { label: { en: 'Worst' }, description: { en: 'Own' } } });
+    expect(withDesc?.[0]).toEqual({ label: { en: 'Worst' }, description: { en: 'Own' } });
+    const descOnly = mergeSliderLabels(item.slider.labels, { 1: { description: { en: 'Own' } } });
+    expect(descOnly?.[1]).toEqual({ label: { en: 'Excellent' }, description: { en: 'Own' } });
     expect(mergeSliderLabels(item.slider.labels, undefined)).toBe(item.slider.labels);
   });
 
@@ -49,6 +54,8 @@ describe('[SLO] slider anchor overrides', () => {
     expect(html).toContain('The worst health you can imagine');
     expect(html).toContain('The best health you can imagine');
     expect(html).not.toContain('Very poor</div>');
+    expect(html).not.toContain('Very poor health');
+    expect(html).not.toContain('Excellent health');
   });
 
   it('[SLO4] and the anchors of each form when several ask the item', () => {

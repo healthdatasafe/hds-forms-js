@@ -230,7 +230,9 @@ function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disa
     : singleOverride;
 
   const label = l(effective?.question ?? itemData.label) || '';
-  const descSource = effective?.description ?? itemData.description;
+  // A form that rewrites the question owns the text under it too: the item's description is not shown under another
+  // question (a licensed instrument such as EQ-5D-5L must not be modified); an override description is.
+  const descSource = effective?.description ?? (effective?.question ? undefined : itemData.description);
   const description = descSource ? (l(descSource) || undefined) : undefined;
   const isRequired = required ?? false;
 

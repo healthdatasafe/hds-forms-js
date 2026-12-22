@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.101.1] - 2026-12-22
+
+### Fixed
+
+- **A form that rewrites a question no longer shows the item's description under it**: `HDSFormField` showed the
+  item's own `description` under a question a form preset overrides (`labels.question`), so the licensed EQ-5D-5L
+  form (doctor-dashboard `eq5d5l` preset) showed HDS text under EuroQol's questions, a modification of the
+  instrument. The item description is now shown only when no question override exists; an override `description` is
+  still shown, and an override of options alone keeps the item description. Same rule for slider anchors
+  (`mergeSliderLabels`): an anchor whose label the form rewrites drops the item's anchor description (the tooltip
+  on EuroQol's VAS anchors). Multi-form renderings follow each form's own override. Tests `[OVD]` in
+  `tests/overrideDescription.test.tsx`, `[SLO1]`/`[SLO3]` in `tests/sliderLabels.test.tsx`.
+
 ## [0.101.0] - 2026-12-21
 
 ### Added
