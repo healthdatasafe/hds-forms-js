@@ -244,6 +244,19 @@ Optional props:
 - `onFreeText(text)`: when a search finds nothing, the list offers "Use “text”" and calls it. The
   field's value is not changed, since a typed name is not a coded concept: the host routes it
   (e.g. to the item's `-basic` twin). Without it the list says "Nothing found".
+- `showSourceFilter` (default `true`): when the dataset lists more than one code-system source
+  (`<endpoint>/sources`, e.g. ATC / RxNorm / SNOMED-CT), one checkbox per source is drawn under the
+  search box, in a row with the class `hds-dataset-source-filter`. `false` hides it, skips the
+  `/sources` fetch and searches every source. `HDSFormField` takes the same prop; in a form
+  template set it per item with `itemCustomizations[itemKey].showSourceFilter: false`
+  (`HDSFormSection` reads it):
+
+  ```tsx
+  <HDSFormSection
+    section={{ type: 'recurring', itemKeys: ['medication-coded'], itemCustomizations: { 'medication-coded': { showSourceFilter: false } } }}
+    onSubmit={...}
+  />
+  ```
 
 ### `<ItemSearchPicker>`
 

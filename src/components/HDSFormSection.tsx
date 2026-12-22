@@ -148,6 +148,8 @@ export function HDSFormSection ({ section, values: initialValues, onSubmit, onDa
         const variations = itemDef.data?.variations?.eventType;
         const labelOverrides = section.itemCustomizations?.[key]?.labels;
         const pin = asItemPin(section.itemCustomizations?.[key]?.pin);
+        // only an explicit `false` hides the source filter
+        const showSourceFilter = section.itemCustomizations?.[key]?.showSourceFilter !== false;
 
         return (
           <div key={key} className='space-y-2'>
@@ -159,6 +161,7 @@ export function HDSFormSection ({ section, values: initialValues, onSubmit, onDa
               disabled={disabled}
               labelOverrides={labelOverrides}
               pin={pin}
+              showSourceFilter={showSourceFilter}
               eventType={variations ? formValues[`${key}__eventType`] : undefined}
             />
             {variations && (

@@ -32,6 +32,12 @@ interface DatasetSearchProps extends FieldProps {
    * `-basic` twin). Without it, the list just says nothing was found.
    */
   onFreeText?: (text: string) => void;
+  /**
+   * Show the code-system source filter (one checkbox per source the dataset lists, e.g. ATC / RxNorm /
+   * SNOMED-CT) when the dataset has more than one. Default `true`. `false` hides it and searches every
+   * source: code-system names mean nothing to a person filling in a client-facing form.
+   */
+  showSourceFilter?: boolean;
 }
 
 /** The person's language, sent as `lang` so the datasource ranks terms in it first. */
@@ -202,7 +208,7 @@ function CompanionFields ({ schema, value, onChange, readonlyKeys, isFieldRequir
   );
 }
 
-export function DatasetSearch ({ label, description, value, onChange, required, disabled, datasource, eventType, pin, recentEntries, onFreeText }: DatasetSearchProps) {
+export function DatasetSearch ({ label, description, value, onChange, required, disabled, datasource, eventType, pin, recentEntries, onFreeText, showSourceFilter = true }: DatasetSearchProps) {
   const inputId = useId();
   const config = getHDSModel().datasources.forKey(datasource)!;
   const minQueryLength = config.minQueryLength || 3;
@@ -267,8 +273,10 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
   const containerRef = useRef<HTMLDivElement>(null);
   const lastQueryRef = useRef('');
 
-  // Fetch available sources from {endpoint}/sources
+  // Fetch available sources from {endpoint}/sources; not when the filter is hidden (the search
+  // then sends no `system`, so it covers every source)
   useEffect(() => {
+    if (!showSourceFilter) return;
     fetch(`${config.endpoint}/sources`)
       .then(res => res.json())
       .then(data => {
@@ -277,7 +285,7 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
         setSelectedSources(new Set(sources));
       })
       .catch(() => {}); // silently ignore if /sources not available
-  }, [config.endpoint]);
+  }, [config.endpoint, showSourceFilter]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -317,7 +325,7 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
     setIsLoading(true);
     try {
       let url = `${config.endpoint}?${config.queryParam}=${encodeURIComponent(text)}`;
-      if (selectedSources.size > 0 && selectedSources.size < availableSources.length) {
+      if (showSourceFilter && selectedSources.size > 0 && selectedSources.size < availableSources.length) {
         url += `&system=${[...selectedSources].join(',')}`;
       }
       // A ranking hint, never a filter: the datasource still matches every language.
@@ -336,7 +344,7 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
       setSearchedQuery(text);
       setIsLoading(false);
     }
-  }, [config, minQueryLength, selectedSources, availableSources.length]);
+  }, [config, minQueryLength, selectedSources, availableSources.length, showSourceFilter]);
 
   function handleInputChange (text: string) {
     setQuery(text);
@@ -535,8 +543,8 @@ export function DatasetSearch ({ label, description, value, onChange, required, 
               )}
             </div>
 
-            {availableSources.length > 1 && (
-              <div className='mt-1 flex items-center gap-3'>
+            {showSourceFilter && availableSources.length > 1 && (
+              <div className='hds-dataset-source-filter mt-1 flex items-center gap-3'>
                 {availableSources.map(source => {
                   const active = selectedSources.has(source);
                   return (

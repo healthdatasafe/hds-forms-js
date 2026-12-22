@@ -56,6 +56,12 @@ interface HDSFormFieldProps {
    */
   pin?: ItemPin;
   /**
+   * `datasource-search` only: show the code-system source filter (ATC / RxNorm / SNOMED-CT checkboxes).
+   * Default `true`; `false` hides it and searches every source. `HDSFormSection` sets it from
+   * `itemCustomizations[itemKey].showSourceFilter`. Ignored for every other type.
+   */
+  showSourceFilter?: boolean;
+  /**
    * Least decimals a `number` field steps by when the item declares no `step`, in the display
    * scale (2 for a basal temperature: 36.50 → 36.51). Defaults to the item's
    * `number.display.precision`; the field also steps by the decimals typed (36.52 → 0.01).
@@ -183,7 +189,7 @@ export function HDSFormField (props: HDSFormFieldProps) {
   );
 }
 
-function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disabled, labelOverrides, pin, precision, eventType, inputMethod, objectSchema }: Omit<HDSFormFieldProps, 'prefilled' | 'onFieldTouched' | 'plausibility' | 'ageYears'>) {
+function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disabled, labelOverrides, pin, showSourceFilter, precision, eventType, inputMethod, objectSchema }:Omit<HDSFormFieldProps, 'prefilled' | 'onFieldTouched' | 'plausibility' | 'ageYears'>) {
   const overrideArray: FieldLabelOverridesWithSource[] | undefined = Array.isArray(labelOverrides)
     ? labelOverrides
     : undefined;
@@ -213,6 +219,7 @@ function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disa
                 disabled={disabled}
                 labelOverrides={{ question: ov.question, description: ov.description, options: ov.options, sliderLabels: ov.sliderLabels }}
                 pin={pin}
+                showSourceFilter={showSourceFilter}
                 precision={precision}
                 eventType={eventType}
                 objectSchema={objectSchema}
@@ -338,7 +345,7 @@ function HDSFormFieldInner ({ itemData, itemKey, value, onChange, required, disa
     case 'datasource-search': {
       const dsKey = (itemData as any).datasource;
       const eventType = (itemData as any).eventType;
-      return <DatasetSearch {...baseProps} datasource={dsKey} eventType={eventType} pin={pin} />;
+      return <DatasetSearch {...baseProps} datasource={dsKey} eventType={eventType} pin={pin} showSourceFilter={showSourceFilter} />;
     }
     case 'convertible': {
       const converterEngine = (itemData as any)['converter-engine'];

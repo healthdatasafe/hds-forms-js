@@ -73,6 +73,13 @@ const eventTypes346: Record<string, any> = {
   }
 };
 
+const itemDefs: Record<string, any> = {
+  'medication-coded': {
+    key: 'medication-coded',
+    data: { type: 'datasource-search', datasource: 'medication', eventType: 'medication/coded-v1', label: { en: 'Medication' } }
+  }
+};
+
 // The person's language, as hds-lib's preferred locale; tests change it.
 let mockLocale = 'en';
 
@@ -80,6 +87,7 @@ vi.mock('hds-lib', () => ({
   localizeText: (t: any) => (typeof t === 'string' ? t : (t?.[mockLocale] ?? t?.en ?? '')),
   getHDSModel: () => ({
     datasources: { forKey: (key: string) => datasources[key] },
+    itemsDefs: { forKey: (key: string) => itemDefs[key] ?? null },
     eventTypes: {
       getEventTypeDefinition: (t: string) => eventTypeDefs[t],
       getEventTypeExtra: () => undefined
@@ -92,6 +100,8 @@ vi.mock('hds-lib', () => ({
 
 const { DatasetSearch } = await import('../src/components/fields/DatasetSearch');
 const { ItemSearchPicker } = await import('../src/components/ItemSearchPicker');
+const { HDSFormSection } = await import('../src/components/HDSFormSection');
+const { HDSFormField } = await import('../src/components/HDSFormField');
 const { getCompanionSchema } = await import('../src/schema/companionFields');
 
 const LEVO = { label: { en: 'Levothyroxine' }, codes: [{ system: 'ATC', code: 'H03AA01' }], hdsId: 'hds:med:levo' };
@@ -250,6 +260,60 @@ describe('DatasetSearch — language hint', () => {
       container?.remove();
       root = null;
     }
+  });
+});
+
+describe('DatasetSearch — code-system source filter (hds-forms-js#171)', () => {
+  const SOURCES = { sources: { ATC: {}, RxNorm: {}, 'SNOMED-CT': {} } };
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      json: async () => (String(url).endsWith('/sources') ? SOURCES : { medications: searchResponse })
+    })));
+  });
+
+  function fetched (): string[] {
+    return (fetch as any).mock.calls.map((c: any[]) => String(c[0]));
+  }
+
+  it('[DSF1] shows one checkbox per source by default, in a row with a stable class', async () => {
+    const c = await mount(<DatasetSearch {...base} value={null} onChange={() => {}} />);
+    const row = c.querySelector('.hds-dataset-source-filter');
+    expect(row).not.toBeNull();
+    expect(row!.querySelectorAll('input[type="checkbox"]').length).toBe(3);
+    expect(row!.textContent).toBe('ATCRxNormSNOMED-CT');
+  });
+
+  it('[DSF2] showSourceFilter={false}: no filter, no /sources fetch, the search covers every source', async () => {
+    const c = await mount(<DatasetSearch {...base} value={null} onChange={() => {}} showSourceFilter={false} />);
+    expect(c.querySelector('.hds-dataset-source-filter')).toBeNull();
+    expect(c.textContent).not.toContain('RxNorm');
+    await type(c.querySelector('input')!, 'levo');
+    expect(fetched()).toEqual(['https://example.invalid/medication?search=levo&lang=en']);
+  });
+
+  it('[DSF3] unticking a source narrows the search to the others', async () => {
+    const c = await mount(<DatasetSearch {...base} value={null} onChange={() => {}} />);
+    const rx = c.querySelectorAll('.hds-dataset-source-filter input')[1] as HTMLInputElement;
+    await act(async () => { rx.click(); });
+    await type(c.querySelector('input')!, 'levo');
+    expect(fetched().filter(u => !u.endsWith('/sources')).at(-1)).toBe('https://example.invalid/medication?search=levo&system=ATC,SNOMED-CT&lang=en');
+  });
+
+  it('[DSF4] HDSFormField passes showSourceFilter to the datasource-search field', async () => {
+    const c = await mount(<HDSFormField itemData={itemDefs['medication-coded'].data} itemKey='medication-coded' value={null} onChange={() => {}} showSourceFilter={false} />);
+    expect(c.querySelector('.hds-dataset-source-filter')).toBeNull();
+    expect(fetched().some(u => u.endsWith('/sources'))).toBe(false);
+  });
+
+  it('[DSF5] HDSFormSection: itemCustomizations[itemKey].showSourceFilter false hides it; absent keeps it', async () => {
+    const section = (cust?: Record<string, any>) => ({ type: 'permanent' as const, itemKeys: ['medication-coded'], itemCustomizations: cust });
+    let c = await mount(<HDSFormSection section={section({ 'medication-coded': { showSourceFilter: false } })} onSubmit={() => {}} />);
+    expect(c.querySelector('input[type="text"]')).not.toBeNull();
+    expect(c.querySelector('.hds-dataset-source-filter')).toBeNull();
+    act(() => { root?.unmount(); });
+    container?.remove();
+    c = await mount(<HDSFormSection section={section()} onSubmit={() => {}} />);
+    expect(c.querySelector('.hds-dataset-source-filter')).not.toBeNull();
   });
 });
 
