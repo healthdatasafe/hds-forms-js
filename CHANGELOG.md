@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.102.0] - 2026-12-22
+
+### Added
+
+- **`showSourceFilter`: hide `DatasetSearch`'s code-system source filter** (hds-forms-js#171): the row of one checkbox
+  per dataset source (medication: "ATC", "RxNorm", "SNOMED-CT") means nothing to a person filling in a client-facing
+  form, and unticking one silently narrows the search. `DatasetSearch` and `HDSFormField` take `showSourceFilter`
+  (default `true`, as before); `false` hides the row, skips the `<endpoint>/sources` fetch and searches every source.
+  In a form template, `itemCustomizations[itemKey].showSourceFilter: false` does the same (`HDSFormSection` reads
+  it; only an explicit `false` hides). The row now carries the class `hds-dataset-source-filter` for host styling.
+  No new hds-lib or data-model requirement. Tests `[DSF1]`–`[DSF5]` in `tests/datasetSearch.test.tsx`.
+
 ## [0.101.1] - 2026-12-22
 
 ### Fixed
