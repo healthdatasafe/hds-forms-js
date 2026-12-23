@@ -385,6 +385,24 @@ describe('DatasetSearch — data-model 3.46.0 medication fields', () => {
     eventTypeDefs['treatment/coded-v1'] = { type: 'object', required: ['regimen'], properties: { regimen: { type: 'object' }, count: { type: 'number' }, notes: { type: 'string' } } };
     expect(getCompanionSchema('treatment/coded-v1')).toMatchObject({ companions: [{ key: 'count' }, { key: 'notes' }], hidden: [] });
   });
+
+  it('hides the contrast of a coded procedure (data-model 4.98.0)', () => {
+    eventTypeDefs['procedure/coded-v1'] = {
+      type: 'object',
+      required: ['procedure'],
+      properties: {
+        procedure: { type: 'object' },
+        count: { type: 'integer' },
+        contrast: { type: 'object', properties: { medium: { type: 'string', enum: ['oil-based', 'water-soluble'] }, agent: { type: 'object' } } },
+        notes: { type: 'string' }
+      }
+    };
+    expect(getCompanionSchema('procedure/coded-v1')).toMatchObject({
+      datasourceProp: 'procedure',
+      companions: [{ key: 'count' }, { key: 'notes' }],
+      hidden: ['contrast']
+    });
+  });
 });
 
 describe('ItemSearchPicker — accessibility (B-2026-10-27-11)', () => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.102.1] - 2026-12-23
+
+### Fixed
+
+- **A coded procedure's `contrast` is not a form field** (site-agents#95): data-model 4.98.0 adds an optional
+  `contrast` object (`medium`, coded `agent`) to `procedure/coded-v1`, and `DatasetSearch` turns every non-hidden
+  property into a companion, so the `procedure-coded` form would have shown an unlocalised "Contrast" fieldset whose
+  "Agent" group could never be completed (`codes` has no input). `contrast` joins the hidden companions, kept as it
+  is on edit, like a medication's `status`. No effect before data-model 4.98.0. Test in `tests/datasetSearch.test.tsx`.
+
 ## [0.102.0] - 2026-12-22
 
 ### Added
