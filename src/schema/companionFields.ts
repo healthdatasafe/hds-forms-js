@@ -24,7 +24,9 @@ export interface CompanionSchema {
 const MEDICATION_SUB_KEYS = ['timeOfDay', 'when', 'bounds'];
 const HIDDEN_COMPANIONS: Record<string, { companions: string[]; subKeys: string[] }> = {
   'medication/coded-v1': { companions: ['status', 'skipReason', 'stopReason'], subKeys: MEDICATION_SUB_KEYS },
-  'medication/prescription-v1': { companions: ['status', 'statusChanged', 'stopReason'], subKeys: MEDICATION_SUB_KEYS }
+  'medication/prescription-v1': { companions: ['status', 'statusChanged', 'stopReason'], subKeys: MEDICATION_SUB_KEYS },
+  // data-model 4.98.0: the contrast medium and its coded agent are written by importers and presets, not typed in.
+  'procedure/coded-v1': { companions: ['contrast'], subKeys: [] }
 };
 
 function withoutSubKeys (schema: any, subKeys: string[]): any {
