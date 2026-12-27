@@ -102,11 +102,16 @@ export function answerRuns (answers: ConversationItem[], minRun: number = 3): Co
   return out;
 }
 
-/** The clientData a correction carries: the proposal's, without the flag and interpretation, and its range only in the same unit */
+/**
+ * The clientData a correction carries: the proposal's, without the flag and interpretation, and its range only in the
+ * same unit. Never the proposal's `hdsRescaledFrom` (data-model 4.101.0): a correction on the stored scale writes none
+ * (hds-lib refuses it `rescaled-from`); one typed in the printed unit gets its own from `correctionInPrintedUnit`.
+ */
 export function correctedClientData (proposal: { type: string; clientData?: Record<string, unknown> }, type: string): Record<string, unknown> {
   const out: Record<string, unknown> = { ...(proposal.clientData ?? {}) };
   delete out.hdsFlag;
   delete out.hdsInterpretation;
+  delete out.hdsRescaledFrom;
   if (type !== proposal.type) delete out.hdsRefRange;
   return out;
 }

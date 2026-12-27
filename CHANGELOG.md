@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased]
+
+## [0.103.0] - 2026-12-27
+
+### Added
+
+- **A value rescaled by its item (data-model 4.101.0 `clientData.hdsRescaledFrom`, CONVERSATION.md § A value rescaled
+  by its item):** needs hds-lib 2.145.0 (peer range raised to `>=2.145.0`).
+  - R9's new refusal `rescaled-from` (a key that fails hds-lib's check) is said in words (`block.rescaled-from`, every
+    locale) on the value's line, in a step and in a chart's refusals, no longer the generic "cannot be saved from here".
+  - `proposalText` says what was printed beside the value as stored, "185 mg/dL (printed 1.85 g/L)", only when the
+    key passes the check (hds-lib `rescaledFromText`), so every card that shows the value says it.
+  - `ValueCorrectionEditor` opens such a proposal in the printed unit (decision Q3a): a figure field prefilled with the
+    printed figure and the printed unit beside it (`ug/L` reads `µg/L`), her comma read as the decimal point; the
+    correction is hds-lib `cmcConversation.correctionInPrintedUnit` (the item's entry applied on her digits,
+    `hdsRescaledFrom` rewritten to her figure, the printed unit kept), without the flag and interpretation. The unit
+    select still offers the item's own units; a figure that is not a number is said and never sent.
+
+### Fixed
+
+- **A correction never carries the proposal's `hdsRescaledFrom`** (`correctedClientData`): a correction on the stored
+  scale, or to another unit, writes no key; hds-lib 2.145.0 would refuse it `rescaled-from`.
+- Tests `[RSF1]`–`[RSF6]` in `tests/rescaledFrom.test.tsx`.
+
 ## [0.102.1] - 2026-12-23
 
 ### Fixed

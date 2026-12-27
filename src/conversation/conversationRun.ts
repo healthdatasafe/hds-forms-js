@@ -161,7 +161,7 @@ export const STATE_TEXT: Record<string, ConversationTextKey> = {
 
 const BLOCK_KEYS = new Set([
   'block.identity-open', 'block.still-reading', 'block.unit-missing', 'block.not-mine', 'block.no-date',
-  'block.question-open', 'block.awaiting-reproposal', 'block.engine-not-vouched', 'block.status'
+  'block.question-open', 'block.awaiting-reproposal', 'block.engine-not-vouched', 'block.rescaled-from', 'block.status'
 ]);
 
 /** Why a value cannot be confirmed now, in words ('' for answered / replaced: their state says it) */

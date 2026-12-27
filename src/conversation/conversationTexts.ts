@@ -384,6 +384,7 @@ export const CONVERSATION_TEXTS = {
   'block.question-open': { en: 'Answer the question about it first.', fr: 'Répondez d’abord à la question à son sujet.', es: 'Responda primero a la pregunta sobre él.', it: 'Risponda prima alla domanda che lo riguarda.', 'pt-BR': 'Responda primeiro à pergunta sobre ele.' },
   'block.awaiting-reproposal': { en: 'Being read again after your answer.', fr: 'Relecture en cours après votre réponse.', es: 'Se está releyendo tras su respuesta.', it: 'Nuova lettura in corso dopo la sua risposta.', 'pt-BR': 'Sendo lido novamente após sua resposta.' },
   'block.engine-not-vouched': { en: '{name} cannot propose values to save yet.', fr: '{name} ne peut pas encore proposer de valeurs à enregistrer.', es: '{name} aún no puede proponer valores para guardar.', it: '{name} non può ancora proporre valori da salvare.', 'pt-BR': '{name} ainda não pode propor valores para salvar.' },
+  'block.rescaled-from': { en: 'What was printed does not match the value proposed: it cannot be saved as it is.', fr: 'Ce qui est imprimé ne correspond pas à la valeur proposée : elle ne peut pas être enregistrée telle quelle.', es: 'Lo impreso no corresponde al valor propuesto: no se puede guardar tal cual.', it: "Ciò che è stampato non corrisponde al valore proposto: non può essere salvato così com'è.", 'pt-BR': 'O que está impresso não corresponde ao valor proposto: não pode ser salvo como está.' },
   'block.status': { en: 'Not saved.', fr: 'Non enregistré.', es: 'No guardado.', it: 'Non salvato.', 'pt-BR': 'Não salvo.' },
   'block.unknown': { en: 'This value cannot be saved from here.', fr: 'Cette valeur ne peut pas être enregistrée d’ici.', es: 'Este valor no se puede guardar desde aquí.', it: 'Questo valore non può essere salvato da qui.', 'pt-BR': 'Este valor não pode ser salvo daqui.' },
 
@@ -448,6 +449,10 @@ export const CONVERSATION_TEXTS = {
   'correct.incomplete': { en: 'The value is not complete yet.', fr: 'La valeur n’est pas encore complète.', es: 'El valor todavía no está completo.', it: 'Il valore non è ancora completo.', 'pt-BR': 'O valor ainda não está completo.' },
   correctTitle: { en: 'The right value', fr: 'La bonne valeur', es: 'El valor correcto', it: 'Il valore corretto', 'pt-BR': 'O valor correto' },
   unit: { en: 'Unit', fr: 'Unité', es: 'Unidad', it: 'Unità', 'pt-BR': 'Unidade' },
+  'correct.printedUnit': { en: 'As printed on your document, in {unit}.', fr: 'Comme sur votre document, en {unit}.', es: 'Como en su documento, en {unit}.', it: 'Come sul suo documento, in {unit}.', 'pt-BR': 'Como no seu documento, em {unit}.' },
+  'correct.printedUnitOption': { en: '{unit} (as printed)', fr: '{unit} (comme imprimé)', es: '{unit} (como impreso)', it: '{unit} (come stampato)', 'pt-BR': '{unit} (como impresso)' },
+  'correct.notANumber': { en: 'This is not a number.', fr: 'Ce n’est pas un nombre.', es: 'No es un número.', it: 'Non è un numero.', 'pt-BR': 'Não é um número.' },
+  rescaledFrom: { en: '(printed {value})', fr: '(imprimé {value})', es: '(impreso {value})', it: '(stampato {value})', 'pt-BR': '(impresso {value})' },
   save: { en: 'Save', fr: 'Enregistrer', es: 'Guardar', it: 'Salva', 'pt-BR': 'Salvar' },
   cancel: { en: 'Cancel', fr: 'Annuler', es: 'Cancelar', it: 'Annulla', 'pt-BR': 'Cancelar' },
 
