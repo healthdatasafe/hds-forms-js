@@ -1,4 +1,4 @@
-import { cmcConversation, eventToShortText, getHDSModel, localizeText } from 'hds-lib';
+import { cmcConversation, eventToShortText, getHDSModel, localizeText, rescaledFromText } from 'hds-lib';
 import type { DocumentConversation } from 'hds-lib';
 import { observationLabel } from '../schema/convertibleMethod';
 import { CONVERSATION_TEXTS, type ConversationTextKey } from './conversationTexts';
@@ -147,7 +147,10 @@ export function proposalText (p: { itemKey?: string; type?: string; content?: un
     // an event with no time ("NaN.NaN.NaN")
     if (p.content == null && def?.data?.type === 'checkbox') return tx('yes');
     const text = eventToShortText({ type: p.type, content: p.content, streamIds: def != null ? [def.data.streamId] : [], clientData: p.clientData ?? {} } as any);
-    return typeof text === 'string' && text !== '' ? text : null;
+    if (typeof text !== 'string' || text === '') return null;
+    // data-model 4.101.0 (hds-lib 2.145.0): a value rescaled by its item says what was printed, only when its key passes the check
+    const printed = def != null ? rescaledFromText(def, p) : null;
+    return printed != null ? `${text} ${tx('rescaledFrom', { value: printed })}` : text;
   } catch {
     return null;
   }
