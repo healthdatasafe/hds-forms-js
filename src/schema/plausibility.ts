@@ -1,4 +1,4 @@
-import { localizeText } from 'hds-lib';
+import { getHDSModel, localizeText } from 'hds-lib';
 import { fill } from '../textUtils';
 
 /**
@@ -6,6 +6,9 @@ import { fill } from '../textUtils';
  * diastolic, a 12 kg adult or a weight in pounds saved as kilograms reach every reader unless the entry app warns.
  * Warnings only: an unusual value can be true, the person decides. Ranges are per item and per unit (eventType), so a
  * value typed in the wrong unit falls out of range ("unit sanity").
+ *
+ * The data model's envelope (`number.plausible`, hds-lib `plausibleRange`, sourced per eventType) comes first; the
+ * ranges below apply only to an item and unit the model has no envelope for.
  */
 
 interface Range { min: number; max: number }
@@ -41,6 +44,20 @@ export type PlausibilityWarning =
 export interface PlausibilityOptions {
   /** The person's age in years, when known: tightens the adult ranges (a 12 kg adult) */
   ageYears?: number;
+  /**
+   * The model's envelope for this item and unit; by default read from the loaded model (`getHDSModel()`). Pass `null`
+   * for none (the local ranges then apply).
+   */
+  envelope?: Range | null;
+}
+
+/** The loaded model's `number.plausible` envelope of an item in `eventType`; null without a model, an item or an envelope */
+export function modelPlausibleRange (itemKey: string, eventType: string): Range | null {
+  try {
+    return getHDSModel().itemsDefs.forKey(itemKey, false)?.plausibleRange(eventType) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function num (v: unknown): number | undefined {
@@ -71,10 +88,12 @@ export function plausibilityWarnings (itemKey: string | undefined, value: unknow
     }
     return warnings;
   }
-  const byType = eventType ? RANGES[itemKey]?.[eventType] : undefined;
   const n = num(value);
-  if (!byType || n == null) return [];
-  const r = byType.adult && opts.ageYears != null && opts.ageYears >= 18 ? byType.adult : byType;
+  if (!eventType || n == null) return [];
+  const envelope = opts.envelope !== undefined ? opts.envelope : modelPlausibleRange(itemKey, eventType);
+  const byType = RANGES[itemKey]?.[eventType];
+  const r = envelope ?? (byType?.adult && opts.ageYears != null && opts.ageYears >= 18 ? byType.adult : byType);
+  if (!r) return [];
   if (n < r.min || n > r.max) warnings.push({ code: 'range', value: n, min: r.min, max: r.max });
   return warnings;
 }
