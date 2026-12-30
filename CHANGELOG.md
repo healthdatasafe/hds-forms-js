@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-30
+
+### Added
+
+- **Plausibility from the data model's envelope (`number.plausible`, data-model 4.97.0+, site-agents#94 follow-up):**
+  `plausibilityWarnings` reads the loaded model's envelope for the item and unit (hds-lib `plausibleRange`) before
+  its own ranges, so a lab value outside its sourced envelope (glucose, creatinine, cholesterol and the other items
+  that carry one) is warned about under the field and in the hosts that call it. The local ranges (and their adult
+  variant) apply only where the model has no envelope; composites are unchanged. New export `modelPlausibleRange`,
+  and the option `envelope` (a host's own, or `null` for none). Warnings only, as before.
+- Tests in `tests/plausibleEnvelope.test.tsx`.
+
 ## [0.103.0] - 2026-12-27
 
 ### Added
